@@ -46,13 +46,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     timer.current = window.setTimeout(() => setNote(null), bad ? 12000 : 6000);
   }, []);
 
+  const asked = useRef({ key: "", n: 0, got: 0 });
+  asked.current.key = `${mode} ${hours} ${now}`;
+
   useEffect(() => {
-    let stop = false;
-    const load = () => get<ClothData>(`/cloth?hours=${hours}${now ? `&now=${now}` : ""}`).then(
-      (d) => { if (!stop) { setData(d); setError(null); } }, (e) => { if (!stop) setError(e.message); });
+    // An answer stays welcome while newer ones are asked for: during a job the version changes faster than one arrives.
+    const load = () => {
+      const key = asked.current.key, n = ++asked.current.n, ok = () => key === asked.current.key && n > asked.current.got;
+      get<ClothData>(`/cloth?hours=${hours}${now ? `&now=${now}` : ""}`).then(
+        (d) => { if (ok()) { asked.current.got = n; setData(d); setError(null); } }, (e) => { if (ok()) setError(e.message); });
+    };
     load();
     const every = setInterval(load, 20000); // proof ages even when nothing happens
-    return () => { stop = true; clearInterval(every); };
+    return () => clearInterval(every);
   }, [version, now, hours, mode]);
 
   const checked = useRef(0);

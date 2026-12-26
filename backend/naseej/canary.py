@@ -166,6 +166,9 @@ def run(host: str, technique: str, source, db: DB, settings: Settings, poll: flo
         stage("received", "done", f"{e.engine.title()} raised {e.name or 'an alert'}{rule}, {after(e)}.", arrived(e))
         stage("confirmed", "running")
 
+    def sensors(names) -> str:
+        return " and ".join(sorted(k.title() for k in names))
+
     need = {k for k in ("suricata", "zeek") if getattr(want, k)}
     deadline = time.time() + settings.canary_timeout
     while True:
@@ -202,7 +205,11 @@ def run(host: str, technique: str, source, db: DB, settings: Settings, poll: flo
             if late:
                 handled(late[0], f" The sensor clock is off by {late[0].ts - sent['start']:.0f} seconds.")
         if reached("processing"):
-            failed("received", f"The sensor saw the traffic, but no alert came {within}.")
+            saw = {e.engine for e in db.events(since=sent["start"] - SKEW_LIMIT, host=sent["client"])
+                   if labels.matches(sent, e, SKEW_LIMIT)}
+            failed("received", f"{sensors(saw & need)} saw the traffic, but no alert came {within}." if saw & need else
+                   f"No alert came {within}. {sensors(saw)} recorded the traffic, but {sensors(need)} must raise this "
+                   f"alert, and we do not know if {sensors(need)} saw it.")
         else:
             failed("processing", "No sensor record of our test event arrived. Security Onion may be slow or a sensor "
                                  "may be off.")

@@ -17,6 +17,8 @@ const asLive = async (page: Page, onion = true) => {
     await route.fulfill({ response: r, json: d });
   });
 };
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 const STAGES = [["preparing", "Preparing Test"], ["sent", "Test Event Sent"], ["processing", "Sensor Processing"], ["received", "Alert Received"], ["confirmed", "Detection Confirmed"]];
 const job = (states: string[], state = "running", result: unknown = null, detail = "") => ({
   id: "j1", kind: "canary", title: "Web injection on web-01", state, started: Date.now() / 1000 - 5, ended: state === "running" ? null : Date.now() / 1000,
@@ -48,7 +50,7 @@ test("the six demonstration buttons all do what they say", async ({ page }) => {
   await press("Reset Demo View"); await expect(page.getByText("The view is reset. No data was changed.")).toBeVisible();
   expect(sent).toEqual([]);
   await press("Run Validation");
-  await expect(page).toHaveURL(/#\/validate\/web-01\/T1190$/); // the address is cleaned, so a reload does not send a test again
+  await expect(page).toHaveURL(/#\/validate\/web-01\/T1190$/);
   await expect.poll(() => sent.map((s) => JSON.parse(s))).toEqual([{ host: "web-01", technique: "T1190" }]);
 });
 

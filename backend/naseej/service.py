@@ -358,7 +358,9 @@ class Service:
             out.append({
                 "run": run, "host": sent["host"], "technique": technique,
                 "name": self.inv["techniques"].get(technique, {}).get("name", technique), "sent": sent["ts"],
-                "result": result, "latency": data.get("latency"), "engines": data.get("engines", []),
+                "result": result, "latency": data.get("latency"),
+                "received": sent["data"]["end"] + data["latency"] if "latency" in data and "end" in sent["data"] else None,
+                "engines": data.get("engines", []),
                 "events": data.get("events", []),
                 "error": data.get("error") if end else None if result == "running" else
                 "Naseej stopped before the result was known.",

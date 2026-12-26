@@ -55,7 +55,7 @@ class ElasticSource:
     def search(self, indices: str, body: dict, timeout: float = 30) -> dict:
         r = self.http.post(f"/{indices}/_search", params={"ignore_unavailable": "true"}, json=body, timeout=timeout)
         if r.is_error:
-            raise RuntimeError(f"Security Onion's Elasticsearch answered {r.status_code}: {r.text[:300]}")
+            raise RuntimeError(f"Security Onion's Elasticsearch answered with error {r.status_code}.")  # its text may name the account
         found = r.json()
         if found.get("timed_out") or found.get("_shards", {}).get("failed"):
             raise RuntimeError("Security Onion's Elasticsearch gave an incomplete answer.")

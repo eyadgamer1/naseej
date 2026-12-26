@@ -60,7 +60,8 @@ def test_a_lab_that_cannot_send_fails_the_sent_stage(db):
 def test_traffic_seen_without_an_alert(db):
     _, s = go(db, lambda f: [record(f[0])])
     assert states(s) == ["done", "done", "done", "failed", "skipped"]
-    assert s["received"]["detail"] == "The sensor saw the traffic, but no alert came within 0.2 seconds."
+    assert s["received"]["detail"] == ("No alert came within 0.2 seconds. Zeek recorded the traffic, but Suricata must raise "
+                                       "this alert, and we do not know if Suricata saw it.")
 
 
 def test_no_sensor_record_at_all(db):
@@ -119,7 +120,7 @@ def test_a_restart_leaves_no_stage_running(db, monkeypatch):
 
 def test_validations_list_newest_first_and_running_only_with_a_live_job(db):
     def log(run, ts, kind=None, **data):
-        db.log("canary_sent", ts=ts, host="client-01", technique="T1105", data={"run": run, "source": "security-onion"})
+        db.log("canary_sent", ts=ts, host="client-01", technique="T1105", data={"run": run, "end": 10, "source": "security-onion"})
         if kind:
             db.log(kind, ts=ts + 1, host="client-01", technique="T1105", data={"run": run} | data)
     log("seen", 1, "canary_seen", latency=2.5, engines=["suricata"], events=["a"], sids=[1])
@@ -133,7 +134,7 @@ def test_validations_list_newest_first_and_running_only_with_a_live_job(db):
     assert [(v["run"], v["result"]) for v in got] == [
         ("live", "running"), ("dead", "error"), ("error", "error"), ("missed", "missed"), ("seen", "seen")]
     assert got[-1] == {"run": "seen", "host": "client-01", "technique": "T1105",
-                       "name": app.inv["techniques"]["T1105"]["name"], "sent": 1, "result": "seen", "latency": 2.5,
+                       "name": app.inv["techniques"]["T1105"]["name"], "sent": 1, "result": "seen", "latency": 2.5, "received": 12.5,
                        "engines": ["suricata"], "events": ["a"], "error": None, "source": "security-onion"}
     assert got[2]["error"] == "no wire" and len(app.validations(2)) == 2
 

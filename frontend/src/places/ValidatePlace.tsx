@@ -24,20 +24,13 @@ export function ValidatePlace({ path }: { path: string[]; go: (h: string) => voi
   const recorded = mode === "recorded" || !!data?.replay;
   const running = recorded ? undefined : jobs.find((j) => j.kind === "canary" && j.state === "running");
   const blocked = recorded ? "Recorded results are read-only." : !live ? "Naseej is not answering. Wait until it reconnects."
-    : running ? `Another check is running: ${running.title}. Its steps are shown below.`
+    : running ? `Running now: ${running.title}. The steps are below.`
     : !cell ? "No devices are being watched yet." : cell.state === "down" ? `The sensor is off. ${cell.reason}` : sending ? "Starting the check." : "";
   const run = async (host: string, technique: string) => {
     setSending(true);
     await start("/canary", { host, technique });
     setSending(false);
   };
-
-  // `?run=1` starts one run. The address is cleaned first, so a reload or a second effect call finds nothing to do.
-  useEffect(() => {
-    if (!data || !/\?(.*&)?run=1(&|$)/.test(location.hash)) return;
-    history.replaceState(history.state, "", location.hash.split("?")[0]);
-    if (!blocked && cell) void run(cell.host, cell.technique);
-  }, [path.join("/"), !!data]);
 
   const [saved, setSaved] = useState<{ mode: string; rows: Validation[] | null; jobs: Job[]; error: string }>();
   const last = useRef({ at: 0, mode: "" });
@@ -95,7 +88,7 @@ export function ValidatePlace({ path }: { path: string[]; go: (h: string) => voi
         <h2 id="vp-results">{recorded ? "Recorded results" : "Results"}</h2>
         {current?.error && <p role="alert">The results could not be loaded. {current.error}</p>}
         {!rows ? !current?.error && <p role="status">Loading.</p> : !rows.length ? <p className="quiet">No validation has been run yet.</p> : <>
-          <p className="quiet">{seen.length} of {rows.length} validations detected, median {median}</p>
+          <p className="quiet">{seen.length} of {rows.filter((v) => v.result === "seen" || v.result === "missed").length} finished validations detected, median {median} from the end of the test traffic to the alert.{rows.some((v) => v.result === "error") && ` ${rows.filter((v) => v.result === "error").length} could not run and are not counted.`}</p>
           <table>
             <thead><tr>{["Time", "Device", "Attack", "Result", "Seconds", "Sensor", "Why"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>{rows.map((v) => (

@@ -27,7 +27,7 @@ export function ValidationFlow({ job, big }: { job: Job | null; big?: boolean })
   const seen = job?.state === "done" && !!job.result?.seen;
   return (
     <div className={"vf" + (big ? " vf-big" : "")}>
-      <p className="sr" aria-live="polite">{!job ? "" : job.state !== "running" ? (seen ? "Detected." : "Not detected.") : last ? `${last.label}: ${WORD[last.state]}.` : ""}</p>
+      <p className="sr" aria-live="polite">{!job ? "" : job.state !== "running" ? (seen ? "Detected." : job.state === "failed" || job.result?.error ? "Could not finish." : "Not detected.") : last ? `${last.label}: ${WORD[last.state]}.` : ""}</p>
       {!job && <p className="quiet">No check yet. When you run one, these five steps fill in as the lab reports them.</p>}
       {job && <p className="vf-title"><strong>{job.title}</strong> <span className="quiet">{day(job.started)}, {clock(job.started, true)}</span></p>}
       {job && !stages && <p className="quiet">The steps of this check: {NONE}.</p>}
@@ -68,9 +68,9 @@ function Result({ job }: { job: Job }) {
     return (
       <section className="vf-result vf-bad glass" aria-label="Result">
         {label}
-        <h2>Not detected</h2>
+        <h2>{broke ? "Could not finish" : "Not detected"}</h2>
         <p>{failed?.detail ?? r?.error ?? job.error ?? `Reason: ${NONE}`}</p>
-        <p className="quiet">{broke ? "The check could not finish. We do not know if the sensors would notice this attack."
+        <p className="quiet">{broke ? (job.stages?.some((s) => s.key === "received" && s.state === "done") ? "An alert arrived, but it does not count as proof." : "We do not know if the sensors would notice this attack.")
           : "The harmless test was sent, but no alert arrived in time. The sensors may not notice this attack right now."}</p>
         <div className="vf-actions">
           {mode === "live" && (r?.host
@@ -100,6 +100,7 @@ function Result({ job }: { job: Job }) {
     <section className="vf-result vf-good glass" aria-label="Result">
       {label}
       <h2>{r.latency == null ? `Detected. Time: ${NONE}` : `Detected in ${r.latency} seconds`}</h2>
+      {r.latency != null && <p className="quiet">Counted from the end of the test traffic to the alert.</p>}
       {event === undefined ? <p className="quiet">Loading the alert.</p> : <dl className="vf-fields">{fields.map(([k, v]) =>
         <div key={k}><dt>{k}</dt><dd className={v == null || v === "" ? "quiet" : ""}>{v == null || v === "" ? NONE : String(v)}</dd></div>)}</dl>}
       {id && <div className="vf-actions vf-why"><WhyButton id={id} /></div>}

@@ -18,14 +18,14 @@ export function RuleTabs({ at }: { at: "rules" | "tuning" }) {
 }
 
 export function RulesPlace({ path, go }: { path: string[]; go: (h: string) => void }) {
-  const { data, version } = useStore();
+  const { data, version, now } = useStore();
   const [rules, setRules] = useState<RuleRow[] | null>(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [engine, setEngine] = useState("");
   const key = path[2];
   const open = useRef<HTMLLIElement>(null);
-  useEffect(() => { get<RuleRow[]>("/rules").then((r) => { setRules(r); setError(""); }, (e) => setError(e.message)); }, [version]);
+  useEffect(() => { get<RuleRow[]>(`/rules${now ? `?now=${now}` : ""}`).then((r) => { setRules(r); setError(""); }, (e) => setError(e.message)); }, [version, now]);
   useEffect(() => { open.current?.scrollIntoView({ block: "start" }); }, [key, !!rules]);
 
   const words = q.trim().toLowerCase();

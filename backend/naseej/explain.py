@@ -391,7 +391,9 @@ def _steps(tree, n: int) -> float:
             ways *= sum(inner ** k for k in range(low, high + 1)) if inner > 1 else max(1, high - low + 1)
         elif name == "BRANCH":
             ways *= sum(_steps(b, n) for b in arg[1])
-        elif name in ("SUBPATTERN", "ASSERT", "ASSERT_NOT"):
+        elif name in ("ASSERT", "ASSERT_NOT"):  # reads the same characters again
+            ways *= max(2, _steps(arg[-1], n))
+        elif name == "SUBPATTERN":
             ways *= _steps(arg[-1], n)
         elif name == "ATOMIC_GROUP":
             ways *= _steps(arg, n)
@@ -567,13 +569,13 @@ def _port_fits(spec: str, port: int | None, seen: int | None) -> bool:
     low, colon, high = spec.partition(":")
     if spec == "any":
         return True
-    if colon and (low + high).isdigit():
+    if colon and re.fullmatch("[0-9]{1,10}", low + high):
         return int(low or 0) <= (port or -1) <= int(high or 65535)
-    return port == (int(spec) if spec.isdigit() else seen)
+    return port == (int(spec) if re.fullmatch("[0-9]{1,5}", spec) else seen)
 
 
 def _fits(spec: str, n: int) -> bool | None:
-    m = re.fullmatch(r"\s*([<>]=?|!)?\s*(\d+)\s*(?:<>\s*(\d+))?\s*", spec.split(",")[0])
+    m = re.fullmatch(r"\s*([<>]=?|!)?\s*([0-9]{1,9})\s*(?:<>\s*([0-9]{1,9}))?\s*", spec.split(",")[0])
     if not m:
         return None
     a = int(m[2])
@@ -585,7 +587,7 @@ def _fits(spec: str, n: int) -> bool | None:
 def _limit(c: Cond) -> dict | None:
     """type, track, count and seconds of a threshold or detection_filter."""
     pairs = dict(p for p in (x.split() for x in c.value.split(",")) if len(p) == 2)
-    if not (pairs.get("count", "").isdigit() and pairs.get("seconds", "").isdigit()):
+    if not all(re.fullmatch("[0-9]{1,9}", pairs.get(k, "")) for k in ("count", "seconds")):
         return None
     kind = "filter" if c.mods["keyword"] == "detection_filter" else pairs.get("type", "")
     who = {"by_src": "from one source", "by_dst": "to one target", "by_both": "between the same two computers",
@@ -613,6 +615,8 @@ def _counted(t: dict, alert: Event, near: list[Event], ports: tuple | None) -> t
     def same(e: Event) -> bool:
         return {"by_src": e.src == alert.src, "by_dst": e.dst == alert.dst, "by_both": (e.src, e.dst) == (alert.src, alert.dst),
                 "by_flow": bool(e.community_id) and e.community_id == alert.community_id}.get(t["track"], False)
+    if t["seconds"] > 3600:  # `near` holds one hour
+        return None
     window = [e for e in near if alert.ts - t["seconds"] <= e.ts <= alert.ts and same(e)]
     side = {"by_src": f"from {alert.src}", "by_dst": f"to {alert.dst}", "by_both": f"from {alert.src} to {alert.dst}",
             "by_flow": "in this connection"}.get(t["track"], "")
@@ -934,7 +938,7 @@ def _tuning(kept: dict | None, asked: bool, sid: int | None, db: DB, now: float)
 def _false_positive(alert: Event, info: dict, own: str | None, client: str, related: list[Event], near: list[Event]) -> dict:
     if own or is_heartbeat(alert):
         what = f"our own test {own}" if own else "our own heartbeat, a harmless test packet"
-        return {"likely": "yes", "reasons": [f"This alert comes from {what}. The rule worked, but nobody attacked."]}
+        return {"likely": "yes", "reasons": [f"This alert comes from {what}. The rule worked as it should."]}
     reasons, technique = [], (info["technique"] or {}).get("id")
     if alert.name.startswith("CaptureLoss::"):
         reasons.append("This notice is about the sensor itself, not about an attack.")
@@ -949,7 +953,7 @@ def _false_positive(alert: Event, info: dict, own: str | None, client: str, rela
         reasons.append("Zeek's record of this connection shows no data.")
     logins = [z for z in near if z.dataset == "ssh" and z.src == client and abs(z.ts - alert.ts) <= GAP]
     failed = [z for z in logins if z.raw.get("auth_success") is False]
-    if technique == "T1110" and len(failed) == 1:
+    if technique == "T1110" and len(failed) == 1 and (_num(failed[0].raw.get("auth_attempts")) or 1) <= 1:
         reasons.append("Zeek recorded only one failed login from this address within 10 minutes.")
     if reasons:
         return {"likely": "possible", "reasons": reasons}

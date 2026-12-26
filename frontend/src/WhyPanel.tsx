@@ -162,7 +162,7 @@ function Body({ e }: { e: Explain }) {
 
         <section {...section("false")}>
           <h3>Could it be a false positive?</h3>
-          <p className="why-large">{LIKELY[e.false_positive.likely]}</p>
+          <p className="why-large">{e.own_test ? "No attack happened: this was our own test." : LIKELY[e.false_positive.likely]}</p>
           <ul className="why-list">{e.false_positive.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           <h4>What to check next</h4>
           {e.next_steps.length ? <ol>{e.next_steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : <p className="quiet">{NONE}</p>}

@@ -6,18 +6,18 @@ import { useStore } from "./store.tsx";
 
 /** The way through a demonstration: six actions and the switch between live and recorded evidence. */
 export function DemoBar({ data, go, onReset }: { data: ClothData; go: (h: string) => void; onReset: () => void }) {
-  const { mode, setMode, setHours, openWhy, closeWhy, say, live } = useStore();
+  const { mode, setMode, setHours, openWhy, closeWhy, say, live, start, now } = useStore();
   const { link, recorded, onlyRecorded } = useConnection();
   const [newest, setNewest] = useState<{ id?: string; why?: string }>({ why: "Looking for the newest alert." });
   const alerts = data.knots.map((k) => k.id + k.count).join(); // read the rules again only when the alerts change
   useEffect(() => {
     let current = true;
-    get<RuleRow[]>("/rules").then((rules) => {
+    get<RuleRow[]>(`/rules${now ? `?now=${now}` : ""}`).then((rules) => {
       const last = rules.filter((r) => r.ours && r.last_alert).sort((a, b) => (b.last_seen ?? 0) - (a.last_seen ?? 0))[0];
       if (current) setNewest(last ? { id: last.last_alert! } : { why: "Our own rules have no alert yet." });
     }, () => { if (current) setNewest({ why: "The rules could not be read." }); });
     return () => { current = false; };
-  }, [alerts]);
+  }, [alerts, now]);
 
   const reset = () => {
     setMode("live");
@@ -30,7 +30,7 @@ export function DemoBar({ data, go, onReset }: { data: ClothData; go: (h: string
   };
   const noRun = recorded ? "Not possible in recorded evidence." : !live ? "Naseej is not answering." : link === "down" ? "Security Onion is disconnected." : undefined;
   const actions = [
-    { Icon: Play, name: "Run Validation", text: "Send one safe test and watch it arrive.", why: noRun, run: () => go("/validate/web-01/T1190?run=1") },
+    { Icon: Play, name: "Run Validation", text: "Send one safe test and watch it arrive.", why: noRun, run: () => { void start("/canary", { host: "web-01", technique: "T1190" }); go("/validate/web-01/T1190"); } },
     { Icon: Bell, name: "View Alerts", text: "See what the sensors reported.", run: () => go("/threads") },
     { Icon: ScrollText, name: "View Detection Rules", text: "Read what each rule looks for.", run: () => go("/rules") },
     { Icon: FileSearch, name: "Inspect Evidence", text: "Open the newest alert of our own rules.", why: newest.why, run: () => openWhy(newest.id!) },

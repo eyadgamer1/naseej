@@ -271,10 +271,10 @@ def test_rules_list_ours_and_what_fired_in_the_last_day(db):
 def test_rules_are_fast_and_lookups_are_remembered(db):
     payload = "A" * 3000
     db.add_events([alert(id=f"e{i}", ts=T0 - i, sid=1000 + i % 40, payload_printable=payload) for i in range(20_000)])
-    calls = []
-    start = time.monotonic()
+    calls, reads, read = [], [], db._read
+    db._read = lambda *a: reads.append(a) or read(*a)
     x.rules(db, now=T0 + 1, lookup=lambda sid: calls.append(sid) or {"ruleset": "R"})
-    assert time.monotonic() - start < 1
+    assert len(reads) <= 1 + 40  # one summary and one alert per rule, never all 20,000
     x.rules(db, now=T0 + 1, lookup=lambda sid: calls.append(sid) or {"ruleset": "R"})
     assert len(calls) == len(set(calls)) == 46
 
@@ -283,3 +283,10 @@ def test_rules_are_fast_and_lookups_are_remembered(db):
 def test_every_technique_has_concrete_steps(technique):
     means, steps = x.TECHNIQUES[technique]
     assert technique in x.inventory()["techniques"] and means and 3 <= len(steps) <= 5
+
+
+def test_hostile_rules_are_refused_not_run():
+    import re._parser as p
+    assert x._steps(p.parse("(?:(?=a{2048})a)*b"), 4096) == float("inf")
+    for count in ("\u00b2", "9" * 5000):
+        assert x._looks_for(SQL.replace("classtype", f"threshold:type both, track by_src, count {count}, seconds 60; classtype"), "n")

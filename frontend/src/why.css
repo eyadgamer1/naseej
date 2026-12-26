@@ -1,5 +1,5 @@
 html:has(dialog.why[open]) { overflow: hidden; }
-dialog.why { width: min(1120px, calc(100vw - 16px)); max-width: none; max-height: 92dvh; padding: 0; overflow: hidden; }
+dialog.why { width: min(1120px, calc(100vw - 16px)); max-width: none; max-height: 92dvh; padding: 0; overflow: hidden; background: var(--solid); }
 dialog.why[open] { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: no-preference) {
   dialog.why[open] { animation: why-in 320ms cubic-bezier(.2, .8, .2, 1); }

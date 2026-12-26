@@ -75,7 +75,7 @@ function App() {
       if (j.state === "running" || told.current.has(j.id)) continue;
       const fresh = Date.now() / 1000 - (j.ended ?? 0) < 5;
       told.current.add(j.id);
-      if (!fresh) continue;
+      if (!fresh || (j.kind === "canary" && location.hash.startsWith("#/validate"))) continue; // that page shows the result itself
       if (j.state === "failed") say(`${j.title} failed. ${j.error}`, true);
       else if (j.kind === "canary") say(j.result.seen ? `The alert arrived after ${j.result.latency} seconds.` : j.result.error ?? "No alert arrived in time. Test once more: Security Onion may be slow.", !j.result.seen);
       else if (j.kind === "sim") say(j.result.ok ? `${j.result.title} finished.` : `${j.result.title}: the command failed. ${j.result.error ?? ""}`, !j.result.ok);

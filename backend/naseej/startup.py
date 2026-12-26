@@ -69,9 +69,11 @@ def ensure_build() -> bool:
     """True when the interface matches its sources. An old build is kept until the new one has succeeded."""
     global _failed
     _failed = None
+    dist, new, old = FRONTEND / "dist", FRONTEND / "dist.new", FRONTEND / "dist.old"
+    if old.exists() and not dist.exists():  # stopped between the two renames
+        old.rename(dist)
     if build_state()["fresh"]:
         return True
-    dist, new, old = FRONTEND / "dist", FRONTEND / "dist.new", FRONTEND / "dist.old"
     try:
         if not (npm := _npm()):
             raise RuntimeError("npm was not found. Install Node.js")
@@ -95,7 +97,8 @@ def ensure_build() -> bool:
         return True
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
         shutil.rmtree(new, ignore_errors=True)
-        _failed = f"The last build failed: {e}."
+        why = str(e) if type(e) is RuntimeError else type(e).__name__  # other errors may name private folders
+        _failed = f"The last build failed: {why}."
         kept = "Naseej continues with the old interface." if (dist / "index.html").exists() else "There is no interface."
         print(f"The interface could not be built: {e}. {kept}")
         return False
@@ -182,8 +185,9 @@ def report(service) -> dict:
             cache["busy"], cache["started"] = True, now
             threading.Thread(target=_refresh, args=(service, cache), daemon=True).start()
     engines = {e: _engine_row(service, e, now) for e in ("suricata", "zeek")}
+    slow = cache["slow"] if cache["done"] and now - cache["done"] < 4 * EVERY else {}  # an old answer is not the state now
     return {"mode": "recorded" if recorded else "live", "checked": cache["done"] or now, "folder": str(ROOT),
-            "pid": os.getpid(), "build": build_state(), "checks": _rows(service, cache["slow"], engines)}
+            "pid": os.getpid(), "build": build_state(), "checks": _rows(service, slow, engines)}
 
 
 def print_checks(service) -> None:

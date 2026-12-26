@@ -35,6 +35,7 @@
 .vp-results { display: grid; gap: 12px; padding: 22px; }
 .vp-results table { width: 100%; border-collapse: collapse; }
 .vp-results th, .vp-results td { padding: 10px 8px; text-align: start; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.vp-results td button { white-space: nowrap; overflow-wrap: normal; }
 .vp-results th { font-size: .8125rem; font-weight: 500; color: var(--ink-2); }
 .vp-seen strong { color: var(--proven); }
 .vp-missed strong { color: var(--alert); }

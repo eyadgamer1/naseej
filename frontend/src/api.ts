@@ -63,7 +63,7 @@ export type Stage = {
 /** One finished or running check with a harmless test event. */
 export type Validation = {
   run: string; host: string; technique: string; name: string; sent: number; result: "seen" | "missed" | "error" | "running";
-  latency: number | null; engines: string[]; events: string[]; error: string | null; source: string;
+  latency: number | null; received: number | null; engines: string[]; events: string[]; error: string | null; source: string;
 };
 /** One condition of a rule, what it means, and the part of the record that meets it (null: the record does not show it). */
 export type RulePart = { rule_text: string; plain: string; evidence: string | null };

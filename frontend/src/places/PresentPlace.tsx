@@ -21,12 +21,13 @@ function useGet<T>(path: string | null, fresh?: unknown) {
   const { mode } = useStore();
   const key = `${mode} ${path}`;
   const [got, set] = useState<{ key: string; data?: T; error?: string }>({ key });
+  const asked = useRef({ key, n: 0, got: 0 });
+  asked.current.key = key;
   useEffect(() => {
     if (!path) return;
-    let stop = false;
-    get<T>(path).then((data) => { if (!stop) set({ key, data }); },
-      (e) => { if (!stop) set((old) => ({ key, data: old.key === key ? old.data : undefined, error: e.message })); });
-    return () => { stop = true; };
+    const n = ++asked.current.n, ok = () => key === asked.current.key && n > asked.current.got; // `fresh` changes faster than an answer arrives
+    get<T>(path).then((data) => { if (ok()) { asked.current.got = n; set({ key, data }); } },
+      (e) => { if (ok()) set((old) => ({ key, data: old.key === key ? old.data : undefined, error: e.message })); });
   }, [key, fresh]);
   return got.key === key ? got : { key };
 }
@@ -109,11 +110,11 @@ function Timeline({ job, tests, error }: { job?: Job; tests?: Validation[]; erro
     const v = tests[0];
     if (!v) return <p>No test has been run yet.</p>;
     title = `${attack(v.technique)} on ${v.host}, ${day(v.sent)}`;
-    const at = v.result === "seen" && v.latency !== null ? v.sent + v.latency : null;
+    const at = v.received;
     rows = [{ at: v.sent, label: "Test event sent", state: "done" }, {
       at, state: v.result === "seen" ? "done" : v.result === "running" ? "running" : "failed",
       label: v.result === "seen" ? "Detection confirmed" : v.result === "missed" ? "No alert arrived" : v.result === "error" ? "The test could not run" : "Waiting for the alert",
-      note: v.error ?? (at === null ? null : `${secs(v.latency)} after sending`),
+      note: v.error ?? (at === null ? null : `${secs(v.latency)} after the test traffic ended`),
     }];
   }
   return <>
@@ -156,10 +157,11 @@ function Recorded() {
   const steps = replay.data?.steps ?? [];
   const s = steps[i];
   const then = useGet<ClothData>(s ? `/cloth?hours=${s.hours ?? 3}&now=${s.at}` : null);
-  useEffect(() => () => setMode("live"), [setMode]); // leaving this slide never leaves the room looking at the past
+  const switched = useRef(false);
+  useEffect(() => () => { if (switched.current) setMode("live"); }, [setMode]); // leaving this slide undoes only its own switch
   if (!open) return <>
     <p>A recorded run: a sensor stops, and the dashboard shows what it can no longer see.</p>
-    <div className="present-row"><button className="act" onClick={() => setMode("recorded")}><Play />Open the recorded run</button></div>
+    <div className="present-row"><button className="act" onClick={() => { switched.current = true; setMode("recorded"); }}><Play />Open the recorded run</button></div>
   </>;
   if (!s) return replay.data !== undefined || replay.error ? <p role="alert">The recorded run could not be opened. {replay.error}</p> : <Waiting />;
   return <>
@@ -195,7 +197,7 @@ function Results({ tests, error }: { tests?: Validation[]; error?: string }) {
         })}</tbody>
       </table></div>
     </> : <p>No finished test is in the record.</p>}
-    <p className="quiet">From the last {tests.length} recorded tests.{failed > 0 && ` ${failed} could not run and are not counted.`}</p>
+    <p className="quiet">From the last {tests.length} saved tests.{failed > 0 && ` ${failed} could not run and are not counted.`}</p>
     <p><strong>This shows that the sensors notice these known tests. It does not show that every attack is noticed.</strong></p>
   </>;
 }
@@ -242,7 +244,7 @@ export function PresentPlace({ go }: { go: (h: string) => void }) {
 
   const recorded = mode === "recorded" || !!data?.replay;
   const off = !live || !health || health.checks.some((c) => c.needed && c.ok === false);
-  const label = recorded ? "Recorded" : !live ? "Live, not connected" : !health ? "Live, checking" : off ? "Live, a check is failing" : data?.source === "security-onion" ? "Live, Security Onion" : "Live, dev pipeline";
+  const label = recorded ? "Recorded" : !live ? "Live, not connected" : !health || !data ? "Live, checking" : off ? "Live, a check is failing" : data?.source === "security-onion" ? "Live, Security Onion" : "Live, dev pipeline";
   const job = jobs.find((j) => j.id === mine);
   const headings = ["Can we trust a quiet network?", "One test, live", "Why was it detected?", "Timeline", "Recorded attack: a sensor goes silent", "Results"];
 

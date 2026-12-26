@@ -154,8 +154,8 @@ def down(_) -> None:
         # A number left from a crash may belong to another program by now, so only the server itself can confirm it.
         found = startup.running(url())
         if found is None:
-            print(f"Something answers on port {PORT} but does not say it is this Naseej, so it was not stopped. "
-                  f"If it is Naseej, press Ctrl+C in its window, or find it with `netstat -ano | findstr :{PORT}`.")
+            sys.exit(f"Something answers on port {PORT} but does not say it is this Naseej, so nothing was stopped. "
+                     f"If it is Naseej, press Ctrl+C in its window, or find it with `netstat -ano | findstr :{PORT}`.")
         elif not startup.here(found):
             sys.exit(f"Naseej on port {PORT} belongs to another folder, so nothing was stopped: {found['folder']}\n"
                      f'To stop it: uv run --directory "{found["folder"]}" naseej down')
