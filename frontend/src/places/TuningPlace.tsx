@@ -46,11 +46,11 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
     try {
       const s = await post<Suppression & { manual: string | null }>("/suppressions", { preview: p!.id, owner: who.owner, reason: who.reason, days: Number(who.days) });
       setUndo(s); reset(); setSid(null);
-      say(s.manual ?? "Saved. The cloth is looser where this rule was the proof.");
+      say(s.manual ?? "Saved. Some checks lose protection where this rule was the proof.");
     } catch (e) { say((e as Error).message, true); }
   };
   const end = async (s: Suppression) => {
-    try { const r = await del<{ manual: string | null }>(`/suppressions/${s.id}`); setUndo(null); say(r.manual ?? "Undone. Run the tests again to win the proof back."); } catch (e) { say((e as Error).message, true); }
+    try { const r = await del<{ manual: string | null }>(`/suppressions/${s.id}`); setUndo(null); say(r.manual ?? "Undone. Run the tests again to get the protection back."); } catch (e) { say((e as Error).message, true); }
   };
 
   if (error) return <main><p role="alert">{error}</p></main>;
@@ -59,7 +59,8 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
   return (
     <main className="tuning-place">
       <section className="edit">
-        <h1>Quieten a rule, and see what you would miss</h1>
+        <p className="intro">Mute a noisy rule safely: see first which attacks you would miss.</p>
+        <h1>Mute a rule</h1>
         {data.replay && <p>This is a replay, so nothing can be changed here.{p && ` The recorded preview was to ${p.words}.`}</p>}
         {!data.replay && <>
         <label htmlFor="rule">Rule</label>
@@ -69,28 +70,30 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
         </select>
         {chosen && <>
           <p className="quiet">In our test set it fires in {plural(chosen.attack, "alert")} on attacks and {chosen.benign} on harmless traffic. {chosen.live ? `It fired ${plural(chosen.live, "time")} here in the last 24 hours.` : "It has not fired here in the last 24 hours."}</p>
-          <fieldset><legend>Silence it</legend>
+          <fieldset><legend>Mute it</legend>
             {([["all", "everywhere"], ["by_src", "for traffic from one address"], ["by_dst", "for traffic to one address"], ["limit", "until it repeats often enough"]] as const).map(([v, text]) =>
               <label key={v}><input type="radio" name="kind" checked={kind === v} onChange={() => { setKind(v); reset(); }} />{text}</label>)}
           </fieldset>
           {(kind === "by_src" || kind === "by_dst") && <div><label htmlFor="ip">Address or network</label><input id="ip" value={ip} placeholder="10.77.0.5" onChange={(e) => { setIp(e.target.value); reset(); }} /></div>}
           {kind === "limit" && <div className="pair"><div><label htmlFor="count">Alerts needed</label><input id="count" type="number" min="1" value={count} onChange={(e) => { setCount(e.target.value); reset(); }} /></div>
             <div><label htmlFor="secs">Within seconds</label><input id="secs" type="number" min="1" value={seconds} onChange={(e) => { setSeconds(e.target.value); reset(); }} /></div></div>}
-          {!p && <button className="act" disabled={!!job || ((kind === "by_src" || kind === "by_dst") && !ip.trim())} onClick={() => preview(scope())}>{job ? "Replaying the test set" : "Preview"}</button>}
-          {done?.state === "failed" && <p role="alert">The preview failed: {done.error}</p>}
+          {!p && <button className="act" disabled={!!job || ((kind === "by_src" || kind === "by_dst") && !ip.trim())} onClick={() => preview(scope())}>{job ? "Replaying the test set" : "Show what I would miss"}</button>}
+          {done?.state === "failed" && <p role="alert">The check failed: {done.error}</p>}
         </>}
         </>}
         {p && <div className="verdict" role="status">
-          <h2>{p.hides.length ? `This removes ${plural(p.benign_removed, "false alert")} and hides an attack` : p.loses.length ? `This removes ${plural(p.benign_removed, "false alert")}, and the rule stops reporting an attack` : p.benign_removed ? `This removes ${plural(p.benign_removed, "false alert")} and loses no attack` : "This changes nothing useful"}</h2>
+          <h2>{p.hides.length ? `This removes ${plural(p.benign_removed, "false alert")} and hides an attack` : p.loses.length ? `This removes ${plural(p.benign_removed, "false alert")}, and this rule would no longer report an attack` : p.benign_removed ? `This removes ${plural(p.benign_removed, "false alert")} and loses no attack` : "This changes nothing useful"}</h2>
           {!p.fires_in_test_set && <p>The rule never fires in our test set, so we cannot say what it would hide.</p>}
-          {Object.entries(p.benign_by_scenario).map(([k, n]) => <p key={k}>Gone from “{k}”: {plural(n, "alert")}.</p>)}
           {p.loses.map((l) => <p key={l.scenario} className={l.still_caught_by.length ? "" : "loss"}>{l.still_caught_by.length
-            ? <>It also silences this rule for <strong>{l.title.toLowerCase()}</strong> from {l.source_ip}. That attack would still raise {l.still_caught_by[0]}{l.still_caught_by.length > 1 && ` and ${l.still_caught_by.length - 1} more`}.</>
-            : <>It hides <strong>{l.title.toLowerCase()}</strong> from {l.source_ip} completely. Nothing else catches it.</>}</p>)}
-          {p.narrower && <div className="narrower"><p>Another version loses no attack in the test set: <strong>{p.narrower.words}</strong>. It removes {plural(p.narrower.benign_removed, "false alert")}.</p>{!data.replay && <button className="act" onClick={narrower}>Use this version</button>}</div>}
-          {p.cells.length > 0 && <p>{plural(p.cells.length, "place")} in the cloth would lose {p.cells.length === 1 ? "its" : "their"} proof. The cloth shows where.</p>}
+            ? <>This rule would no longer report <strong>{l.title.toLowerCase()}</strong> from {l.source_ip}. Another rule still catches it: {l.still_caught_by[0]}{l.still_caught_by.length > 1 && ` and ${l.still_caught_by.length - 1} more`}.</>
+            : <>It would hide <strong>{l.title.toLowerCase()}</strong> from {l.source_ip} completely. Nothing else catches it.</>}</p>)}
+          {p.narrower && <div className="narrower"><p>A safer version loses no attack in the test set: <strong>{p.narrower.words}</strong>. It removes {plural(p.narrower.benign_removed, "false alert")}.</p>{!data.replay && <button className="act" onClick={narrower}>Use this version</button>}</div>}
+          {p.cells.length > 0 && <p>{plural(p.cells.length, "check")} would lose protection. The cloth shows where.</p>}
           <p className="quiet">This covers only the {p.attacks} attacks and {p.benign} kinds of harmless traffic in our test set. Other attacks may be hidden too.</p>
-          <pre tabIndex={0}>{p.line}</pre>
+          <details className="more"><summary>Show details</summary>
+            {Object.entries(p.benign_by_scenario).map(([k, n]) => <p key={k}>Gone from “{k}”: {plural(n, "alert")}.</p>)}
+            <pre tabIndex={0}>{p.line}</pre>
+          </details>
           {!data.replay && <form onSubmit={save}>
             <label htmlFor="owner">Who owns this change</label><input id="owner" required maxLength={80} value={who.owner} onChange={(e) => setWho({ ...who, owner: e.target.value })} />
             <label htmlFor="reason">Why it is safe</label><input id="reason" required minLength={3} maxLength={300} value={who.reason} onChange={(e) => setWho({ ...who, reason: e.target.value })} />
@@ -99,14 +102,14 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
           </form>}
         </div>}
         {undo && <p className="undo">Saved: {undo.words}. <button className="link" onClick={() => end(undo)}>Undo</button></p>}
-        <h2>Silenced now</h2>
+        <h2>Muted now</h2>
         {active.length ? <ul className="silenced">{active.map((s) => <li key={s.id}><strong>{s.rule ?? s.line}</strong><p>{s.words[0].toUpperCase() + s.words.slice(1)}. {s.owner}: {s.reason}. Ends {day(s.expires)}.</p>
           {s.retest && <p className={s.retest.worse.length || s.retest.error ? "loss" : "quiet"}>{s.retest.error ?? (s.retest.worse.length ? `The rules changed. Together with the other active changes, this now also hides ${list(s.retest.worse)}.` : "Tested again after the last rule change. It hides nothing new.")}</p>}
-          {!data.replay && <button className="plain" onClick={() => end(s)}>End it now</button>}</li>)}</ul> : <p>Naseej has no active suppression.</p>}
+          {!data.replay && <button className="plain" onClick={() => end(s)}>End it now</button>}</li>)}</ul> : <p>Naseej has no muted rule.</p>}
         {t.manual && <p className="loss">{t.manual} Naseej cannot see whether this was done.</p>}
       </section>
-      <section className="swatchcloth" aria-label="What the change does to the cloth"><div><Cloth data={recent} rowH={12} loosen={loosen} compact /></div>
-        <p className="quiet">{p ? `The loose places are what this change would cost.${data?.replay ? "" : " Cancel weaves them back."}` : "The newest three hours. Preview a change to see where the cloth would loosen."}</p></section>
+      {p && <section className="swatchcloth" aria-label="What the change does to the cloth"><div><Cloth data={recent} rowH={12} loosen={loosen} compact /></div>
+        <p className="quiet">{p ? `The loose places are what this change would cost.${data?.replay ? "" : " Cancel weaves them back."}` : "The newest three hours. Check a change to see where the cloth would loosen."}</p></section>}
     </main>);
 }
 

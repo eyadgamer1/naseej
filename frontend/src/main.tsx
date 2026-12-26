@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { Finder } from "./Finder.tsx";
 import { Guide } from "./Guide.tsx";
 import { ClothPlace } from "./places/ClothPlace.tsx";
+import { StatusPlace } from "./places/StatusPlace.tsx";
 import { LabPlace } from "./places/LabPlace.tsx";
 import { ThreadsPlace } from "./places/ThreadsPlace.tsx";
 import { TuningPlace } from "./places/TuningPlace.tsx";
@@ -13,8 +14,8 @@ import { Shuttle } from "./Shuttle.tsx";
 import { StoreProvider, useHash, useStore } from "./store.tsx";
 import { span } from "./words.ts";
 
-const PLACES = [["Cloth", "/"], ["Threads", "/threads"], ["Tuning", "/tuning"], ["Lab", "/lab"]] as const;
-const KEYS = [["1 to 4", "Go to Cloth, Threads, Tuning or Lab"], ["Ctrl+K", "Find any host, alert or action"], ["Arrow keys", "Move along the top of the cloth"], ["Tab", "Move on to the knots"], ["Enter", "Open the chosen place, or pull the thread"], ["Esc", "Put the cloth back"], ["?", "Show these shortcuts"]];
+const PLACES = [["Status", "/"], ["Alerts", "/threads"], ["Tuning", "/tuning"], ["Attack Lab", "/lab"]] as const;
+const KEYS = [["1 to 4", "Go to Status, Alerts, Tuning or Attack Lab"], ["Ctrl+K", "Find a device, an alert or an action"], ["Tab", "Move to the next button"], ["Enter", "Open it"], ["Arrow keys", "In the cloth: move along the top"], ["Esc", "Go back"], ["?", "Show these shortcuts"]];
 
 function App() {
   const { data, error, live, jobs, note, say } = useStore();
@@ -23,7 +24,7 @@ function App() {
   const [finding, setFinding] = useState(false);
   const help = useRef<HTMLDialogElement>(null);
   const path = hash.split("/").map(decodeURIComponent);
-  const place = ["threads", "tuning", "lab"].includes(path[1]) ? path[1] : "";
+  const place = path[1] === "thread" ? "threads" : ["threads", "tuning", "lab"].includes(path[1]) ? path[1] : ""; // the replay links to /thread/<id>
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -45,9 +46,9 @@ function App() {
       told.current.add(j.id);
       if (!fresh) continue;
       if (j.state === "failed") say(`${j.title} failed. ${j.error}`, true);
-      else if (j.kind === "canary") say(j.result.seen ? `The alert arrived after ${j.result.latency} seconds. This place is proven.` : j.result.error ?? "No alert arrived in time. This place would miss the attack.", !j.result.seen);
+      else if (j.kind === "canary") say(j.result.seen ? `The alert arrived after ${j.result.latency} seconds.` : j.result.error ?? "No alert arrived in time. Test once more: Security Onion may be slow.", !j.result.seen);
       else if (j.kind === "sim") say(j.result.ok ? `${j.result.title} finished.` : `${j.result.title}: the command failed. ${j.result.error ?? ""}`, !j.result.ok);
-      else if (j.kind === "fray") say(j.result.parity === "differs" ? "The shadow engine differs, so there is no score." : `Fray test finished: held ${j.result.held} of ${j.result.total}.`);
+      else if (j.kind === "fray") say(j.result.parity === "differs" ? "Our copy of the sensor gives other alerts, so there is no score." : `Variations tested: held ${j.result.held} of ${j.result.total}.`);
     }
   }, [jobs, say]);
 
@@ -59,7 +60,7 @@ function App() {
         <nav aria-label="Places">{PLACES.map(([n, h]) => <a key={n} href={"#" + h} aria-current={"/" + place === h ? "page" : undefined}>{n}</a>)}</nav>
         <div className="status">
           {data && <span className="source" title={data.source}>{data.source === "security-onion" ? "Data from Security Onion" : "Data from the dev pipeline, not Security Onion"}</span>}
-          {data?.demo && <span className="demo">Demo timing: proofs last {span(data.proof_ttl)}</span>}
+          {data?.demo && <span className="demo">Demo timing: tests last {span(data.proof_ttl)}</span>}
           {data?.replay && <span className="demo">Replay of recorded runs</span>}
           <button className="plain" onClick={() => setFinding(true)}>Find <kbd className="wide">Ctrl K</kbd></button>
           <ThemeButton />
@@ -69,8 +70,8 @@ function App() {
       {!live && <p className="lost" role="alert">Naseej stopped answering. What you see may be old. Check that <code>naseej up</code> is still running.</p>}
       {live && error && data && <p className="lost" role="alert">What you see may be old: the newest data could not be loaded. {error}</p>}
       {error && !data && <main><h1>Naseej cannot load its data</h1><p>{error}</p></main>}
-      {!data && !error && <main><p>Laying the first threads.</p></main>}
-      {data && (place === "threads" ? <ThreadsPlace id={path[2]} go={go} /> : place === "tuning" ? <TuningPlace key={path[2]} data={data} recorded={path[2]} /> : place === "lab" ? <LabPlace replay={data.replay} /> : <ClothPlace data={data} path={path} go={go} />)}
+      {!data && !error && <main><p>Loading.</p></main>}
+      {data && (place === "threads" ? <ThreadsPlace id={path[2]} go={go} /> : place === "tuning" ? <TuningPlace key={path[2]} data={data} recorded={path[2]} /> : place === "lab" ? <LabPlace replay={data.replay} /> : path[1] === "cloth" ? <ClothPlace data={data} path={path} go={go} /> : <StatusPlace data={data} path={path} go={go} />)}
       <div className="foot">{data?.replay && <Guide go={go} />}{note && <p className={"note" + (note.bad ? " bad" : "")} role={note.bad ? "alert" : "status"}>{note.text}</p>}<Shuttle jobs={jobs} /></div>
       {finding && data && <Finder data={data} go={go} onClose={() => setFinding(false)} />}
       <dialog ref={help} aria-label="Shortcuts" className="help"><form method="dialog"><h2>Shortcuts</h2><button className="plain">Close</button></form>

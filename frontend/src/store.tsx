@@ -18,7 +18,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [live, setLive] = useState(true);
   const [note, setNote] = useState<Store["note"]>(null);
   const [now, setNow] = useState<number | undefined>();
-  const [hours, setHours] = useState(24);
+  const [hours, setHours] = useState(3);
   const timer = useRef(0);
 
   const say = useCallback((text: string, bad = false) => {

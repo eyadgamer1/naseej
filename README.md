@@ -2,9 +2,10 @@
 
 **Naseej shows whether you can trust the silence of a network sensor.**
 
-![Recorded run: Suricata is stopped, the proof disappears, and only a new test brings it back](docs/img/gif/proof-loop.gif)
+![Recorded run: Suricata is stopped, checks turn to "Sensor off", and only a new test brings protection back](docs/img/gif/proof-loop.gif)
 
-*Recorded run on Security Onion, 26 December 2026. Suricata is stopped, the proof disappears, and only a new test brings it back.*
+*Recorded run on Security Onion, 26 December 2026. Suricata is stopped, checks turn to "Sensor off", and only a new test
+brings protection back.*
 
 Naseej (نسيج) is Arabic for "weave". It is a university project: a small security operations centre on one laptop, built on
 [Security Onion](https://securityonion.net/) with Zeek, Suricata, attack simulations and alerts.
@@ -16,16 +17,18 @@ list looks the same in both cases. A stopped sensor, a changed rule or a muted a
 
 ## The idea
 
-Naseej sends small, harmless test attacks through the real sensors and checks that the alert arrives. It draws the answer as a cloth.
-Each vertical thread is one kind of attack on one host, and the newest time is at the top.
+Naseej sends small, harmless test attacks through the real sensors and checks that the alert arrives. One table shows the answer:
+devices are rows, attacks are columns, and each cell has one of five words.
 
-| Weave | Meaning |
+| Word | Meaning |
 |---|---|
-| Tight | **Proven.** A test attack was sent here and its alert arrived |
-| Loose | **Stale.** It was proven, but something changed since then |
-| Bare threads | **Untested.** Nobody has tested this |
-| Torn | **Missed.** A test attack was sent and no alert arrived |
-| Hole | **No signal.** The sensors for this attack are not delivering |
+| **Protected** | We sent a test attack and the alert arrived. We would notice this attack |
+| **Test again** | This worked before, but the test is too old or something changed |
+| **Not tested** | Nobody has tested this yet |
+| **Missed** | We sent a test attack and no alert arrived in time |
+| **Sensor off** | The sensor for this attack is not sending data |
+
+"Protected" is about noticing an attack, not about blocking it.
 
 ## How it works
 
@@ -52,24 +55,30 @@ flowchart LR
 
 All pictures show recorded runs in our lab.
 
-### Cloth: what would be noticed right now
+### Status: what would be noticed right now
 
-![The cloth: 27 of 32 places are proven](docs/img/naseej/cloth-1440-day.png)
+![The status table: 27 of 32 checks are protected](docs/img/simple/status.png)
 
-Here, 27 of 32 places are proven. The five places of the inventory server were left untested on purpose.
+Here, 27 of 32 checks are protected. The five checks of the inventory server were left untested on purpose.
 
 ### Quiet proof: silence is checked, not assumed
 
-![Suricata has stopped, and the places that depend on it are holes](docs/img/naseej/sensor-stopped-1440-day.png)
+![Suricata is off, and the checks that depend on it say "Sensor off"](docs/img/simple/sensor-off.png)
 
-We stopped Suricata. Naseej noticed after 139 seconds, and 19 places became holes. No alert about it appeared in Security Onion's alert list. When
-the sensor came back, the proof did not. It needs a new test.
+We stopped Suricata. Naseej noticed after 139 seconds, and 19 checks turned to "Sensor off". No alert about it appeared in Security Onion's alert
+list. When the sensor came back, the protection did not. It needs a new test.
+
+### Cloth: the same checks over time
+
+![The cloth: one line for each check, the newest time at the top](docs/img/simple/cloth.png)
+
+Naseej (weave) draws the history as a cloth. Tight weave means protected, a hole means that a sensor was off, and a red knot is a group of alerts.
 
 ### Thread: one attack, one story
 
-![A thread: evidence for and against an attack, with the records in order](docs/img/naseej/thread-1440-day.png)
+![An alert group: what points to an attack and what points to something harmless](docs/img/simple/alerts.png)
 
-Naseej joins the alerts of one attack with the matching Zeek records. It shows what points to an attack, what speaks against it, and what
+Naseej joins the alerts of one attack with the matching Zeek records. It shows what points to an attack, what points to something harmless, and what
 is not known. Fixed rules write every sentence. There is no AI and no risk score in the program.
 
 ### Fray test: would a small change get past the rule?

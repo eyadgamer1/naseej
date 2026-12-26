@@ -11,7 +11,7 @@ export function Guide({ go }: { go: (h: string) => void }) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [i, setI] = useState(0);
   useEffect(() => { get<{ steps: Step[] }>("/replay").then((r) => setSteps(r.steps)); }, []);
-  useEffect(() => () => { setNow(undefined); setHours(24); }, []); // a page left open must not show the past as live
+  useEffect(() => () => { setNow(undefined); setHours(3); }, []); // a page left open must not show the past as live
   const s = steps[i];
   const moved = useRef(false); // a link to one place in the recording is respected until the person moves on
   useEffect(() => {

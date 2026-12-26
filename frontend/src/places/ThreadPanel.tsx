@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { type Evidence, type Fray, get, type NEvent, type Thread } from "../api.ts";
 import { useStore } from "../store.tsx";
-import { clock, list, plural } from "../words.ts";
+import { about, clock, list, plural } from "../words.ts";
 
 type Bead = { events: NEvent[]; label: string; alert: boolean; engine: string };
 
@@ -50,7 +50,7 @@ export function ThreadPanel({ id, onClose }: { id: string; onClose?: () => void 
   const line = useMemo(() => beads(events), [events]);
 
   if (error) return <div className="thread"><p role="alert">{error}</p></div>;
-  if (t === null) return <div className="thread"><p>This thread is no longer in the last 24 hours.</p>{onClose && <button className="plain" onClick={onClose}>Back to the cloth</button>}</div>;
+  if (t === null) return <div className="thread"><p>This alert group is no longer in the last 24 hours.</p>{onClose && <button className="plain" onClick={onClose}>Back to the cloth</button>}</div>;
   if (!t) return <div className="thread"><p>Reading the records.</p></div>;
 
   // Test the alert a person would care about: the most severe one, and our own detections before the rest.
@@ -63,38 +63,46 @@ export function ThreadPanel({ id, onClose }: { id: string; onClose?: () => void 
   return (
     <article className="thread">
       <header>
-        <h2 tabIndex={-1} ref={top}>{t.title}</h2>
+        <h2 tabIndex={-1} ref={top}>{about(t)}</h2>
+        <p className="quiet">{t.title}</p>
         <p>From {t.actor_name}{t.actor && t.actor_name !== t.actor && ` (${t.actor})`} to {t.target_names.length ? list(t.target_names.slice(0, 4)) : "an unnamed target"}, {clock(t.start, true)}{t.end - t.start > 1 && ` to ${clock(t.end, true)}`}. {t.source === "security-onion" ? "Seen by Security Onion." : "Seen by the dev pipeline, not by Security Onion."}</p>
-        {onClose && <button className="plain" onClick={onClose}>Let go <kbd>Esc</kbd></button>}
+        {onClose && <button className="plain" onClick={onClose}>Close <kbd>Esc</kbd></button>}
       </header>
       <div className="sides">
         <Side title="Points to an attack" rows={t.for} none="Nothing here points to an attack." onShow={show} />
-      <ol className="line" aria-label="What happened, in order">
-        {line.map((b) => (
-          <li key={b.label + b.alert} className={(b.alert ? "is-alert " : "") + b.engine}>
-            <time>{clock(b.events[0].ts, true)}</time>
-            <button className="link" onClick={() => show(b.events.map((e) => e.id))}>{b.label}</button>
-            <span className="quiet">{b.engine === "zeek" ? "Zeek" : "Suricata"}{b.events.length > 1 && `, ${b.events.length} times`}</span>
-          </li>))}
-      </ol>
         <Side title="Points to something harmless" rows={t.against} none="Nothing here points to a harmless cause." onShow={show} />
       </div>
-      {t.missing.length > 0 && <section className="missing"><h3>What we do not know</h3><ul>{t.missing.map((m) => <li key={m.text}>{m.text}</li>)}</ul></section>}
       <section className="fraying">
-        <h3>How easily could this be evaded?</h3>
+        <h3>Would a changed attack still be noticed?</h3>
+        <p>We repeat the attack with small changes and check if the alert still arrives.</p>
         {choices.map((e) => (
           <FrayBlock key={e.name} alert={e} version={version} running={running} replay={!!data?.replay}
-            onStart={async () => { if (await start("/fray", { alert: e.id })) say("The fray test has started."); }} />))}
+            onStart={async () => { if (await start("/fray", { alert: e.id })) say("Trying variations of the attack."); }} />))}
       </section>
+      <details className="more">
+        <summary>Show details</summary>
+        <h3>What happened, in order</h3>
+        <ol className="line" aria-label="What happened, in order">
+          {line.map((b) => (
+            <li key={b.label + b.alert} className={(b.alert ? "is-alert " : "") + b.engine}>
+              <time>{clock(b.events[0].ts, true)}</time>
+              <button className="link" onClick={() => show(b.events.map((e) => e.id))}>{b.label}</button>
+              <span className="quiet">{b.engine === "zeek" ? "Zeek" : "Suricata"}{b.events.length > 1 && `, ${b.events.length} times`}</span>
+            </li>))}
+        </ol>
+        {t.missing.length > 0 && <section className="missing"><h3>What we do not know</h3><ul>{t.missing.map((m) => <li key={m.text}>{m.text}</li>)}</ul></section>}
+      </details>
       {open.length > 0 && <Raw ids={open} onClose={() => setOpen([])} />}
     </article>
   );
 }
 
 function Side({ title, rows, none, onShow }: { title: string; rows: Evidence[]; none: string; onShow: (ids: string[]) => void }) {
+  const items = (part: Evidence[]) => <ul>{part.map((r) => <li key={r.text}>{r.events.length ? <button className="link" onClick={() => onShow(r.events)}>{r.text}</button> : r.text}</li>)}</ul>;
   return (
     <section><h3>{title}</h3>
-      {rows.length ? <ul>{rows.map((r) => <li key={r.text}>{r.events.length ? <button className="link" onClick={() => onShow(r.events)}>{r.text}</button> : r.text}</li>)}</ul> : <p className="quiet">{none}</p>}
+      {rows.length ? items(rows.slice(0, 4)) : <p className="quiet">{none}</p>}
+      {rows.length > 4 && <details className="more"><summary>Show details</summary>{items(rows.slice(4))}</details>}
     </section>);
 }
 
@@ -103,8 +111,8 @@ function FrayBlock({ alert, version, running, onStart, replay }: { alert: NEvent
   useEffect(() => { get<Fray | null>(`/fray/${alert.id}`).then(setF, () => setF(null)); }, [alert.id, version]);
   if (!f) return (
     <div className="fray"><p>{alert.name}</p>
-      {replay ? <p className="quiet">No fray test was recorded for this alert.</p>
-        : <button className="act" disabled={running} onClick={onStart}>{running ? "A fray test is running" : "Run a fray test"}</button>}</div>);
+      {replay ? <p className="quiet">No variations were recorded for this alert.</p>
+        : <button className="act" disabled={running} onClick={onStart}>{running ? "Trying variations now" : "Try variations of this attack"}</button>}</div>);
   const ran = f.variations.filter((v) => v.applies), skipped = f.variations.filter((v) => !v.applies);
   return (
     <div className="fray">
@@ -114,6 +122,7 @@ function FrayBlock({ alert, version, running, onStart, replay }: { alert: NEvent
         : <>
           <p className="held">Held {f.held} of {f.total}</p>
           <p className="quiet">{f.parity === "same" ? "The shadow engine gives the same alerts as Security Onion for this traffic." : "Not compared with Security Onion for this traffic."}</p>
+          {(ran.length > 0 || skipped.length > 0 || f.drafts.length > 0) && <details className="more"><summary>Show details</summary>
           <ul className="variations">{ran.map((v) => (
             <li key={v.id} className={v.held ? "ok" : v.others?.length ? "other" : "gone"}>
               <strong>{v.title}</strong> <span>{v.held ? "Still caught." : v.others?.length ? `This rule missed it. ${v.others[0]} still caught it.` : "Nothing caught it."}</span>
@@ -123,6 +132,7 @@ function FrayBlock({ alert, version, running, onStart, replay }: { alert: NEvent
           {f.drafts.map((d) => <div key={d.variation} className="draft">
             <h4>A draft rule for this gap</h4><p>{d.idea} {d.closes_gap ? "It catches the variation" : "It does not catch the variation"}{d.fires_on_original ? " and the original attack" : ""}. {Object.keys(d.false_alerts).length ? `It also fires on harmless traffic: ${list(Object.keys(d.false_alerts))}. Do not use it as it is.` : "It stayed quiet on all our benign traffic."}</p>
             <pre tabIndex={0}>{d.rule}</pre><p className="quiet">Naseej never deploys rules. Add it in Security Onion yourself if you want it.</p></div>)}
+          </details>}
         </>}
     </div>);
 }
