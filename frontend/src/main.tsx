@@ -1,6 +1,7 @@
 import "@fontsource-variable/alexandria/wght.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./styles.css";
+import { Bell, FlaskConical, Keyboard, LayoutDashboard, Moon, Radio, Rewind, Search, SlidersHorizontal, Sun } from "lucide-react";
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Finder } from "./Finder.tsx";
@@ -15,6 +16,7 @@ import { StoreProvider, useHash, useStore } from "./store.tsx";
 import { span } from "./words.ts";
 
 const PLACES = [["Status", "/"], ["Alerts", "/threads"], ["Tuning", "/tuning"], ["Attack Lab", "/lab"]] as const;
+const NAV_ICONS = [LayoutDashboard, Bell, SlidersHorizontal, FlaskConical];
 const KEYS = [["1 to 4", "Go to Status, Alerts, Tuning or Attack Lab"], ["Ctrl+K", "Find a device, an alert or an action"], ["Tab", "Move to the next button"], ["Enter", "Open it"], ["Arrow keys", "In the cloth: move along the top"], ["Esc", "Go back"], ["?", "Show these shortcuts"]];
 
 function App() {
@@ -28,6 +30,7 @@ function App() {
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFinding(true); return; }
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, select, textarea, dialog")) return;
       if (e.key === "?") help.current?.showModal();
@@ -36,6 +39,18 @@ function App() {
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
   }, [go]);
+
+  // Switching pages should never leave the next page scrolled past its heading.
+  useEffect(() => { scrollTo(0, 0); }, [place, place === "threads" ? path[2] : undefined]);
+
+  // Keep the last row reachable even when the guided replay wraps on a phone.
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      document.documentElement.style.setProperty("--foot", `${entry.contentRect.height}px`));
+    observer.observe(foot.current!);
+    return () => observer.disconnect();
+  }, []);
 
   // Tell the result of a finished job once, in words.
   const told = useRef(new Set<string>());
@@ -56,23 +71,30 @@ function App() {
     <>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector("main")?.querySelector<HTMLElement>("button, a, select")?.focus(); }}>Skip to the content</a>
       <header className="top">
-        <a className="name" href="#/">Naseej</a>
-        <nav aria-label="Places">{PLACES.map(([n, h]) => <a key={n} href={"#" + h} aria-current={"/" + place === h ? "page" : undefined}>{n}</a>)}</nav>
-        <div className="status">
-          {data && <span className="source" title={data.source}>{data.source === "security-onion" ? "Data from Security Onion" : "Data from the dev pipeline, not Security Onion"}</span>}
-          {data?.demo && <span className="demo">Demo timing: tests last {span(data.proof_ttl)}</span>}
-          {data?.replay && <span className="demo">Replay of recorded runs</span>}
-          <button className="plain" onClick={() => setFinding(true)}>Find <kbd className="wide">Ctrl K</kbd></button>
-          <ThemeButton />
-          <button className="plain" aria-label="Show shortcuts" onClick={() => help.current?.showModal()}>?</button>
+        <div className="bar">
+          <a className="name" href="#/"><img width="36" height="36" src="/icon.svg" alt="" />Naseej</a>
+          <nav aria-label="Places">{PLACES.map(([n, h], i) => {
+            const Icon = NAV_ICONS[i];
+            return <a key={n} href={"#" + h} aria-current={"/" + place === h ? "page" : undefined}><Icon size={17} />{n}</a>;
+          })}</nav>
+          <div className="status">
+            <button className="find" title="Find (Ctrl K)" aria-keyshortcuts="Control+k Meta+k" onClick={() => setFinding(true)}><Search size={17} /><span>Find</span> <kbd>Ctrl K</kbd></button>
+            <ThemeButton />
+            <button className="icon" aria-label="Show shortcuts" title="Keyboard shortcuts (?)" onClick={() => help.current?.showModal()}><Keyboard /></button>
+          </div>
         </div>
+        {data && <div className="context">
+          <span className="source"><Radio size={15} />{data.source === "security-onion" ? "Data from Security Onion" : "Data from the dev pipeline, not Security Onion"}</span>
+          {data.replay && <span className="demo"><Rewind size={14} />Replay of recorded runs</span>}
+          {data.demo && <span className="demo">Demo timing: tests last {span(data.proof_ttl)}</span>}
+        </div>}
       </header>
       {!live && <p className="lost" role="alert">Naseej stopped answering. What you see may be old. Check that <code>naseej up</code> is still running.</p>}
       {live && error && data && <p className="lost" role="alert">What you see may be old: the newest data could not be loaded. {error}</p>}
       {error && !data && <main><h1>Naseej cannot load its data</h1><p>{error}</p></main>}
       {!data && !error && <main><p>Loading.</p></main>}
       {data && (place === "threads" ? <ThreadsPlace id={path[2]} go={go} /> : place === "tuning" ? <TuningPlace key={path[2]} data={data} recorded={path[2]} /> : place === "lab" ? <LabPlace replay={data.replay} /> : path[1] === "cloth" ? <ClothPlace data={data} path={path} go={go} /> : <StatusPlace data={data} path={path} go={go} />)}
-      <div className="foot">{data?.replay && <Guide go={go} />}{note && <p className={"note" + (note.bad ? " bad" : "")} role={note.bad ? "alert" : "status"}>{note.text}</p>}<Shuttle jobs={jobs} /></div>
+      <div ref={foot} className="foot">{data?.replay && <Guide go={go} />}{note && <p className={"note" + (note.bad ? " bad" : "")} role={note.bad ? "alert" : "status"}>{note.text}</p>}<Shuttle jobs={jobs} /></div>
       {finding && data && <Finder data={data} go={go} onClose={() => setFinding(false)} />}
       <dialog ref={help} aria-label="Shortcuts" className="help"><form method="dialog"><h2>Shortcuts</h2><button className="plain">Close</button></form>
         <dl>{KEYS.map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl></dialog>
@@ -90,8 +112,9 @@ class Safety extends Component<{ children: React.ReactNode }, { error?: Error }>
 }
 
 function ThemeButton() {
-  const [night, setNight] = useState(() => document.documentElement.dataset.theme === "night" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches));
-  return <button className="plain" onClick={() => { const n = !night; setNight(n); document.documentElement.dataset.theme = n ? "night" : "day"; try { localStorage.theme = n ? "night" : "day"; } catch { /* storage may be blocked */ } }}>{night ? "Day" : "Night"}</button>;
+  const [night, setNight] = useState(() => document.documentElement.dataset.theme !== "day");
+  const label = night ? "Switch to day mode" : "Switch to night mode";
+  return <button className="icon" title={label} aria-label={label} onClick={() => { const n = !night; setNight(n); document.documentElement.dataset.theme = n ? "night" : "day"; try { localStorage.theme = n ? "night" : "day"; } catch { /* storage may be blocked */ } }}>{night ? <Sun /> : <Moon />}</button>;
 }
 
 try { if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme; } catch { /* storage may be blocked */ }

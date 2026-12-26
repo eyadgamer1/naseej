@@ -108,6 +108,7 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
           {!data.replay && <button className="plain" onClick={() => end(s)}>End it now</button>}</li>)}</ul> : <p>Naseej has no muted rule.</p>}
         {t.manual && <p className="loss">{t.manual} Naseej cannot see whether this was done.</p>}
       </section>
+      {!p && <RuleActivity rules={t.rules} />}
       {p && <section className="swatchcloth" aria-label="What the change does to the cloth"><div><Cloth data={recent} rowH={12} loosen={loosen} compact /></div>
         <p className="quiet">{p ? `The loose places are what this change would cost.${data?.replay ? "" : " Cancel weaves them back."}` : "The newest three hours. Check a change to see where the cloth would loosen."}</p></section>}
     </main>);
@@ -118,4 +119,22 @@ function useRecent(data: ClothData): ClothData {
     ...data, times: data.times.slice(0, 36),
     hosts: data.hosts.map((h) => ({ ...h, volume: h.volume.slice(0, 36), states: Object.fromEntries(Object.entries(h.states).map(([k, v]) => [k, v.slice(0, 36)])) })),
   }), [data]);
+}
+
+function RuleActivity({ rules }: { rules: Rule[] }) {
+  const [q, setQ] = useState("");
+  const filtered = rules.filter((r) => (r.name + " " + r.sid).toLowerCase().includes(q.trim().toLowerCase()));
+  return <section className="glass rule-activity">
+    <h2>Rule activity</h2>
+    <p className="quiet">Compare alerts from attack scenarios and normal traffic in the test set.</p>
+    <input type="search" aria-label="Search rules" placeholder="Search by rule name or ID" value={q} onChange={(e) => setQ(e.target.value)} />
+    {filtered.length ? <table><thead><tr>
+      <th scope="col">Rule</th><th scope="col">Attack</th><th scope="col">Normal</th>
+    </tr></thead>
+      <tbody>{filtered.map((r) => <tr key={r.sid}>
+        <th scope="row">{r.name}<code>{r.sid}</code></th>
+        <td>{r.attack}</td><td>{r.benign}</td>
+      </tr>)}</tbody>
+    </table> : <p>No matching rules.</p>}
+  </section>;
 }

@@ -126,9 +126,12 @@ def create_app(service: Service, monitor: bool = True, replay: dict | None = Non
         for e in [] if replay else service.db.events(since=time.time() - 86400, kind="alert"):
             if e.sid in rules:
                 rules[e.sid]["live"] += 1
+        # A recording contains its own rules. Opening the live library would
+        # fingerprint a local ruleset that a replay-only machine need not have.
+        scenarios = sim.load_all() if replay else service.library.scenarios
         manual = service.db.get("kv", "manual") or {}
         return {"manual": manual.get("text"), "rules": sorted(rules.values(), key=lambda r: -r["benign"]), "suppressions": service.db.all("suppression"),
-                "test_set": [{"title": s.title, "kind": s.kind} for s in service.library.scenarios.values()]}
+                "test_set": [{"title": s.title, "kind": s.kind} for s in scenarios.values()]}
 
     @app.get("/api/fray/{alert}")
     def get_fray(alert: str):

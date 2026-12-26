@@ -1,3 +1,5 @@
+import { Activity, ArrowUpFromLine, Check, ChevronDown, CircleAlert, Download, FolderSync, Globe, History, KeyRound,
+  LockKeyhole, Network, Play, Radar, Radio, RadioTower, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { useStore } from "../store.tsx";
@@ -19,49 +21,129 @@ const EVENT: Record<string, (e: Entry) => string> = {
   fray_gap: (e) => `Variations tried on ${e.host}, ${e.technique}: ${e.data.held} of ${e.data.total} variations caught`,
 };
 
+const category = { attack: "Attacks", benign: "Normal traffic" };
+const symbols: Record<string, typeof Activity> = {
+  T1046: Radar, T1110: KeyRound, T1190: Globe, "T1071.001": Radio, "T1071.004": Network,
+  T1105: Download, "T1021.002": FolderSync, "T1048.003": ArrowUpFromLine,
+};
+
 export function LabPlace({ replay }: { replay: boolean }) {
-  const { version, start, jobs, now: at } = useStore();
+  const { version, start, jobs, data, live } = useStore();
   const [lab, setLab] = useState<Lab | null>(null);
+  const [kind, setKind] = useState<keyof typeof category>("attack");
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => { get<Lab>("/lab").then((v) => { setLab(v); setError(""); }, (e) => setError(e.message)); }, [version]);
+  const [sending, setSending] = useState<string>();
+  const [more, setMore] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    const read = () => get<Lab>("/lab").then((v) => {
+      if (current) { setLab(v); setError(""); }
+    }, (e) => { if (current) setError(e.message); });
+    read();
+    const timer = replay ? undefined : setInterval(read, 20000);
+    return () => { current = false; clearInterval(timer); };
+  }, [version, replay]);
   if (error) return <main><p role="alert">{error}</p></main>;
-  if (!lab) return <main><p>Reading the lab.</p></main>;
-  const busy = jobs.some((j) => j.state === "running" && j.kind === "sim"), now = at ?? Date.now() / 1000;
-  const group = (kind: string, title: string) => (
-    <section><h2>{title}</h2>
-      <table className="runs"><thead><tr><th scope="col">Attack</th><th scope="col">Last run</th><th scope="col">Result</th><th scope="col"><span className="sr">Action</span></th></tr></thead>
-        <tbody>{lab.scenarios.filter((s) => s.kind === kind).map((s) => {
-          const r = lab.runs.find((x) => x.scenario === s.id);
-          const [first, ...rest] = s.description.split(/(?<=\.)\s+/);
-          return <tr key={s.id}><th scope="row">{s.title}<p className="quiet">{first}</p>
-              <details className="more"><summary>Show details</summary>
-                {rest.length > 0 && <p>{rest.join(" ")}</p>}
-                <p>From <span className="keep">{s.source}</span> to <span className="keep">{s.target}</span></p>
-                {r?.ok && <p>Alerts from: Suricata {r.score.by_suricata}, Zeek {r.score.by_zeek}</p>}
-                {r?.data_source && <p>Data: {r.data_source}</p>}
-              </details></th>
-            <td>{!r ? "never" : r.start > now ? `at ${clock(r.start)}` : ago(now - r.start)}</td><td>{r ? <Result r={r} /> : "Not run yet"}</td>
-            <td>{!replay && <button className="plain" disabled={busy} aria-label={`Run ${s.title.toLowerCase()}`} onClick={() => start("/sim", { scenario: s.id })}>Run</button>}</td></tr>;
-        })}</tbody></table></section>);
-  const sensor = (ts: number | null) => !ts ? "no test packet yet"
-    : now - ts < 3 * lab.settings.heartbeat_every ? `working, last test packet ${ago(now - ts)}` : `no recent test packet, last one ${ago(now - ts)}`;
-  return (
-    <main className="lab-place">
-      <p className="intro">Run harmless practice attacks and check that the sensors work.</p>
-      <h1>Attack Lab</h1>
-      <section><h2>Sensors</h2>
-        {Object.keys(lab.health).length ? <ul>{Object.entries(lab.health).map(([k, ts]) => <li key={k}>{k === "zeek" ? "Zeek" : "Suricata"}: {sensor(ts)}</li>)}</ul> : <p>No live sensor in a replay.</p>}
-        <details className="more"><summary>Show details</summary>
-          <p className="quiet">Protection lasts {span(lab.settings.proof_ttl)}. A test waits {span(lab.settings.canary_timeout)} for its alert. A test packet is sent every {span(lab.settings.heartbeat_every)}.</p></details></section>
-      <p>Every attack here is harmless and stays inside 10.77.0.0/24. Anything aimed elsewhere is refused.</p>
-      {group("attack", "Attacks")}{group("benign", "Harmless traffic that looks odd")}
-      <details className="more"><summary>Show details</summary>
-        <section><h2>History</h2>
-          <ol className="ledger">{[...lab.ledger].filter((e) => EVENT[e.kind]).reverse().slice(0, 40).map((e) => <li key={e.n}><time>{clock(e.ts, true)}</time> {EVENT[e.kind](e)}</li>)}</ol></section></details>
-    </main>);
+  if (!lab) return <main><p role="status">Reading the lab…</p></main>;
+
+  const running = jobs.find((j) => j.state === "running" && j.kind === "sim");
+  const busy = !!running || !!sending;
+  const search = query.trim().toLowerCase();
+  const scenarios = lab.scenarios.filter((s) => s.kind === kind &&
+    [s.title, s.technique, s.source, s.target].some((field) => field?.toLowerCase().includes(search)));
+  const log = lab.ledger.filter((e) => EVENT[e.kind] && (!replay || e.ts <= (data?.now ?? 0))).reverse().slice(0, 40);
+  const run = async (scenario: Scenario) => {
+    if (busy || replay || !live) return;
+    setSending(scenario.id);
+    await start("/sim", { scenario: scenario.id });
+    setSending(undefined);
+  };
+
+  return <main className="lab-place">
+    <div className="lab-head">
+      <div>
+        <p className="intro"><LockKeyhole size={15} />Isolated network <code>10.77.0.0/24</code></p>
+        <h1>Attack Lab</h1>
+        <p className="quiet">{replay ? "Read-only replay. Results cover the full recording. Runs are available in the live lab."
+          : "Choose a practice scenario and run it to see what the sensors detect."}</p>
+      </div>
+    </div>
+    <div className="lab-grid">
+      <section className="scenarios glass" aria-label="Practice scenarios">
+        <div className="lab-controls">
+          <div className="views" role="group" aria-label="Scenario type">
+            {(Object.keys(category) as (keyof typeof category)[]).map((k) => (
+              <button key={k} className="plain" aria-pressed={kind === k} onClick={() => { setKind(k); setQuery(""); }}>
+                {category[k]} <span>{lab.scenarios.filter((s) => s.kind === k).length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="search"><Search size={16} /><input aria-label="Search scenarios" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search scenarios or ID" /></label>
+        </div>
+        {kind === "benign" && <p className="quiet explanation">These everyday activities can look suspicious. Check whether they trigger false alerts.</p>}
+        {!scenarios.length && <div className="empty" role="status">No matching scenarios. {query && <button className="link" onClick={() => setQuery("")}>Clear search</button>}</div>}
+        <ul className="scenarios-list">{scenarios.map((s) => {
+          const last = lab.runs.find((r) => r.scenario === s.id);
+          const active = sending === s.id || running?.title.toLowerCase() === `running ${s.title.toLowerCase()}`;
+          const Symbol = symbols[s.technique ?? ""] ?? Activity;
+          return <li key={s.id}>
+            <Symbol className="scenario-icon" />
+            <details>
+              <summary><strong>{s.title}</strong>{s.technique && <code>{s.technique}</code>}<ChevronDown size={15} /></summary>
+              <p>{s.description}</p>
+              <p className="quiet">From {s.source} to {s.target}</p>
+              {last?.ok && <p>Alerts from Suricata {last.score.by_suricata} · Zeek {last.score.by_zeek}</p>}
+              {last?.data_source && <p className="quiet">Source · {last.data_source}</p>}
+              {last?.error && <p className="loss">{last.error}</p>}
+            </details>
+            <div className="outcome">
+              {active ? <span className="running">Running…</span> : last ? <>
+                <Result r={last} />
+                <time>{replay ? clock(last.start, true) : ago(Date.now() / 1000 - last.start)}</time>
+              </> : <span className="quiet">{replay ? "No recording" : "Not run yet"}</span>}
+            </div>
+            {!replay && <button className="plain run" disabled={busy || !live} aria-label={`Run ${s.title.toLowerCase()}`} onClick={() => run(s)}><Play />Run</button>}
+          </li>;
+        })}</ul>
+      </section>
+      <aside className="lab-side">
+        <section className="glass">
+          <h2><RadioTower />Sensors</h2>
+          {replay ? <p className="quiet">Live sensor readings are unavailable in replay.</p> :
+            <ul>{Object.entries(lab.health).map(([key, ts]) => {
+              const age = ts ? Date.now() / 1000 - ts : null;
+              const off = data?.down.includes(key);
+              const recent = age != null && age < 3 * lab.settings.heartbeat_every;
+              return <li key={key} className="sensor">
+                <strong>{key === "zeek" ? "Zeek" : "Suricata"}</strong>
+                <span className={off ? "loss" : recent && live ? "good" : "quiet"}>
+                  {!live ? "Disconnected" : off ? "Sensor off" : recent ? "Receiving" : "Waiting"}
+                </span>
+                <p className="quiet">{age == null ? "No test packet yet" : `Last test packet ${ago(age)}`}</p>
+              </li>;
+            })}</ul>}
+          <details className="more"><summary>Test timing</summary>
+            <p>Checks expire after {span(lab.settings.proof_ttl)}. Each test waits up to {span(lab.settings.canary_timeout)} for its alert. Sensor heartbeats are sent every {span(lab.settings.heartbeat_every)}.</p>
+          </details>
+        </section>
+        <section className="glass">
+          <h2><History />Recent activity</h2>
+          {!log.length && <p className="quiet">No events yet.</p>}
+          <ol className="ledger">{log.slice(0, more ? 40 : 4).map((e) => <li key={e.n}><time>{clock(e.ts, true)}</time>{EVENT[e.kind](e)}</li>)}</ol>
+          {log.length > 4 && <button className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show less" : "Show more"}</button>}
+        </section>
+      </aside>
+    </div>
+  </main>;
 }
 
 function Result({ r }: { r: Run }) {
-  if (!r.ok) return <>The command failed. {r.error}</>;
-  return <>{r.kind === "attack" ? (r.score.detected ? "Caught" : "Missed") : plural(r.score.false_alerts, "false alert")}</>;
+  if (!r.ok) return <span className="loss">Run failed</span>;
+  if (r.kind === "attack" && r.score.detected == null) return <span className="quiet">No verdict</span>;
+  const good = r.kind === "attack" ? r.score.detected : !r.score.false_alerts;
+  return <span className={good ? "good" : "loss"}>{good ? <Check size={15} /> : <CircleAlert size={15} />}
+    {r.kind === "attack" ? (good ? "Caught" : "Missed") : plural(r.score.false_alerts, "false alert")}
+  </span>;
 }

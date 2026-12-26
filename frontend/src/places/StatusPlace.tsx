@@ -1,84 +1,188 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Activity, ArrowRight, Check, CircleDashed, CircleHelp, Clock3, Database, FileBox, Globe, Grid2x2,
+  Laptop, Network, Play, RadioTower, Server, ShieldAlert, SquareTerminal, Table2, Unplug, X } from "lucide-react";
 import type { Cell, ClothData, Job, State } from "../api.ts";
 import { useStore } from "../store.tsx";
+import { Weave } from "../Weave.tsx";
 import { ago, ATTACK, headline, inText, MEANS, span, STATE_WORD } from "../words.ts";
 
 export const testing = (jobs: Job[], c: Cell) => jobs.some((j) => j.state === "running" && j.kind === "canary" && j.title.endsWith(` on ${c.host}`) && j.title.includes(c.name));
 
-/** The two ways to look at the same data. */
+const DEVICE = { web: Globe, ssh: SquareTerminal, dns: Network, files: FileBox, client: Laptop, inventory: Database };
+const SYMBOL = { proven: Check, stale: Clock3, untested: CircleDashed, blind: ShieldAlert, down: Unplug };
+const STATES = Object.keys(STATE_WORD) as State[];
+
 export function Views({ cloth, go }: { cloth: boolean; go: (h: string) => void }) {
   return (
     <div className="views" role="group" aria-label="View">
-      <button className="plain" aria-pressed={!cloth} onClick={() => go("/")}>Table</button>
-      <button className="plain" aria-pressed={cloth} onClick={() => go("/cloth")}>Cloth</button>
+      <button className="plain" aria-pressed={!cloth} onClick={() => go("/")}><Table2 />Table</button>
+      <button className="plain" aria-pressed={cloth} onClick={() => go("/cloth")} title="See these checks over time"><Grid2x2 />Cloth</button>
     </div>);
+}
+
+function StateLabel({ state }: { state: State }) {
+  const Icon = SYMBOL[state];
+  return <><Icon size={15} />{STATE_WORD[state]}</>;
+}
+
+function Coverage({ data, go, test }: { data: ClothData; go: (h: string) => void; test: (c: Cell) => Promise<unknown> }) {
+  const { jobs } = useStore();
+  const protectedCount = data.cells.filter((c) => c.state === "proven").length;
+  const total = data.cells.length;
+  const summary = headline(data.cells, data.down);
+  return (
+    <section className="coverage" aria-label="Detection coverage">
+      <Weave />
+      <div className="readout">
+        <p className="intro"><Activity size={18} />Detection coverage</p>
+        <h1 aria-label={summary}>
+          {data.down.length || !total ? summary : <>
+            <span className="count">{protectedCount}<span> / {total}</span></span>
+            <span>checks are protected</span>
+          </>}
+        </h1>
+        <div className="actions">
+          <NextStep data={data} jobs={jobs} test={test} go={go} />
+          {!data.down.length && (data.replay || protectedCount < total) &&
+            <button className="plain" onClick={() => go("/lab")}><Play />Open Attack Lab</button>}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function StatusPlace({ data, path, go }: { data: ClothData; path: string[]; go: (h: string) => void }) {
   const { start, jobs } = useStore();
+  const [filter, setFilter] = useState<State | null>(null);
+  const [device, setDevice] = useState("");
+  const help = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const lastButton = useRef<HTMLButtonElement | null>(null);
   const picked = path[1] === "at" ? data.cells.find((c) => c.host === path[2] && c.technique === path[3]) ?? null : null;
   const test = (c: Cell) => start("/canary", { host: c.host, technique: c.technique });
+  const close = () => go("/");
   useEffect(() => {
     if (!picked) return;
-    const on = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) go("/"); };
+    const on = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
   }, [picked, go]);
+  useEffect(() => {
+    if (!picked) {
+      if (!document.activeElement?.closest(".guide")) lastButton.current?.focus({ preventScroll: true });
+      lastButton.current = null;
+      return;
+    }
+    setDevice(picked.host);
+    if (filter && picked.state !== filter) setFilter(null);
+    // Do not take the Next button away from someone following a replay.
+    if (!document.activeElement?.closest(".guide")) panel.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [picked?.host, picked?.technique]);
   const attacks = Object.keys(ATTACK).filter((t) => data.cells.some((c) => c.technique === t));
+  const totals = STATES.map((state) => ({ state, n: data.cells.filter((c) => c.state === state).length }));
+  const hosts = data.hosts.filter((h) => !filter || data.cells.some((c) => c.host === h.name && c.state === filter));
+  const current = hosts.find((h) => h.name === device) ?? hosts[0];
+
   return (
     <main className="status-place">
-      <div className="say">
-        <div>
-          <p className="intro">This page shows which attacks we would notice on each device.</p>
-          <h1>{headline(data.cells, data.down)}</h1>
-          <NextStep data={data} jobs={jobs} test={test} go={go} />
+      <div inert={!!picked}><Coverage data={data} go={go} test={test} /></div>
+      <section inert={!!picked} className="board glass" aria-label="Device coverage">
+        <div className="board-head">
+          <h2>Device matrix</h2>
+          <button className="icon" aria-label="How to read the matrix" title="How to read the matrix" onClick={() => help.current?.showModal()}><CircleHelp /></button>
+          <Views cloth={false} go={go} />
         </div>
-        <Views cloth={false} go={go} />
-      </div>
-      <div className="board">
+        <div className="filters" role="group" aria-label="Filter devices by check status">
+          <button aria-pressed={!filter} onClick={() => setFilter(null)}>All checks <b>{data.cells.length}</b></button>
+          {totals.map(({ state, n }) => <button key={state} className={state} aria-pressed={filter === state}
+            onClick={() => setFilter(filter === state ? null : state)} disabled={!n && filter !== state}>
+            <StateLabel state={state} /><b>{n}</b>
+          </button>)}
+        </div>
+        {current && <label className="device-choice">Device
+          <select value={current.name} onChange={(e) => { setDevice(e.target.value); if (picked) go("/"); }}>
+            {hosts.map((h) => <option key={h.name} value={h.name}>{h.name} · {h.ip}</option>)}
+          </select>
+        </label>}
+        {hosts.length === 0 ? <p className="empty">{filter ? "No devices match this filter." : "No devices to show."}</p> :
         <div className="scroll" tabIndex={0} role="region" aria-label="Every device and attack">
           <table className="matrix">
             <thead><tr><th scope="col">Device</th>{attacks.map((t) => <th scope="col" key={t}>{ATTACK[t].name}</th>)}</tr></thead>
-            <tbody>{data.hosts.map((h) => (
-              <tr key={h.name}><th scope="row">{h.name}</th>{attacks.map((t) => {
-                const c = data.cells.find((x) => x.host === h.name && x.technique === t);
-                return <td key={t}>{c ? <button className={"cell " + c.state} aria-pressed={c === picked} aria-label={`${ATTACK[t].name} on ${h.name}: ${STATE_WORD[c.state]}`}
-                  onClick={() => go(`/at/${c.host}/${t}`)}>{STATE_WORD[c.state]}</button> : <span className="quiet"><span aria-hidden>–</span><span className="sr">Does not apply</span></span>}</td>;
-              })}</tr>))}</tbody>
+            <tbody>{hosts.map((h) => {
+              const Icon = DEVICE[h.name.split("-")[0] as keyof typeof DEVICE] ?? Server;
+              return <tr key={h.name} className={current === h ? "current" : undefined}>
+                <th scope="row"><div className="device"><Icon /><span>{h.name}<code>{h.ip}</code></span></div></th>
+                {attacks.map((t) => {
+                  const c = data.cells.find((x) => x.host === h.name && x.technique === t);
+                  return <td key={t} className={!c ? "na" : filter && c.state !== filter ? "other" : undefined}>
+                    {c ? <>
+                      <span className="mobile-tech">{ATTACK[t].name}</span>
+                      <button className={"cell " + c.state} aria-pressed={c === picked} aria-label={`${ATTACK[t].name} on ${h.name}: ${STATE_WORD[c.state]}`}
+                        onClick={(e) => { lastButton.current = e.currentTarget; go(c === picked ? "/" : `/at/${c.host}/${t}`); }}>
+                        <StateLabel state={c.state} />
+                      </button>
+                    </> : <span title="Does not apply"><span aria-hidden>–</span><span className="sr">Does not apply</span></span>}
+                  </td>;
+                })}
+              </tr>;
+            })}</tbody>
           </table>
-        </div>
-        <aside aria-label="Details" aria-live="polite">
-          {picked ? <CellDetail cell={picked} now={data.now} busy={testing(jobs, picked)} test={() => test(picked)} ttl={data.proof_ttl} replay={data.replay} />
-            : <><h2>What the words mean</h2>
-              <dl className="meanings">{(Object.keys(STATE_WORD) as State[]).map((s) => <div key={s}><dt><span className={"cell " + s}>{STATE_WORD[s]}</span></dt><dd>{MEANS[s]}</dd></div>)}</dl>
-              <p className="quiet">Choose a box in the table to see more or to test it.</p></>}
+        </div>}
+      </section>
+      {picked && <>
+        <button className="scrim" tabIndex={-1} onClick={close} aria-label="Dismiss check" />
+        <aside ref={panel} className="check-panel glass" aria-label="Details" aria-live="polite">
+          <div className="panel-head"><span><RadioTower size={16} />Check details</span>
+            <button className="icon" onClick={close} aria-label="Close details"><X /></button></div>
+          <CellDetail cell={picked} now={data.now} busy={testing(jobs, picked)} test={() => test(picked)} ttl={data.proof_ttl} replay={data.replay} />
         </aside>
-      </div>
+      </>}
+      <dialog ref={help} aria-label="Matrix key">
+        <form method="dialog"><h2>How to read the matrix</h2><button className="icon" aria-label="Close"><X /></button></form>
+        <p>Choose a check to see its evidence{data.replay ? "." : " or run a test."} Protection means a sensor detected the test. It does not mean the attack was blocked.</p>
+        <dl className="meanings">{STATES.map((s) => <div key={s}><dt><span className={"cell " + s}><StateLabel state={s} /></span></dt><dd>{MEANS[s]}</dd></div>)}</dl>
+        <p className="quiet">A dash means the check does not apply to that device.</p>
+      </dialog>
     </main>);
 }
 
 const URGENT: State[] = ["blind", "stale", "untested"];
 
 /** One button: the most useful thing to do now. */
-function NextStep({ data, jobs, test, go }: { data: ClothData; jobs: Job[]; test: (c: Cell) => void; go: (h: string) => void }) {
+function NextStep({ data, jobs, test, go }: { data: ClothData; jobs: Job[]; test: (c: Cell) => Promise<unknown>; go: (h: string) => void }) {
   const c = URGENT.map((s) => data.cells.find((x) => x.state === s)).find(Boolean);
-  const [text, run] = data.replay ? ["See the alerts", () => go("/threads")]
-    : data.down.length ? ["Check the sensors", () => go("/lab")]
-    : c ? [`Test ${inText(ATTACK[c.technique]?.name ?? c.name)} on ${c.host}`, () => test(c)] : ["Run a practice attack", () => go("/lab")];
-  const busy = !data.replay && !data.down.length && jobs.some((j) => j.state === "running" && j.kind === "canary");
-  return <button className="act next-step" disabled={busy} onClick={run as () => void}>{busy ? "Testing now" : text as string}</button>;
+  const { live } = useStore();
+  const [pending, setPending] = useState(false);
+  const action = !data.replay && !data.down.length ? c : undefined;
+  const text = data.replay ? "See the alerts" : data.down.length ? "Check the sensors"
+    : action ? `Test ${inText(ATTACK[action.technique]?.name ?? action.name)} on ${action.host}` : "Run a practice attack";
+  const busy = action && (pending || jobs.some((j) => j.state === "running" && j.kind === "canary"));
+  const run = async () => {
+    if (!action) return go(data.replay ? "/threads" : "/lab");
+    setPending(true);
+    try { await test(action); } finally { setPending(false); }
+  };
+  return <button className="act next-step" disabled={busy || (!!action && !live)} onClick={run}>
+    {busy ? "Testing now" : text}<ArrowRight size={17} />
+  </button>;
 }
 
-export function CellDetail({ cell: c, now, busy, test, ttl, replay }: { cell: Cell; now: number; busy: boolean; test: () => void; ttl: number; replay: boolean }) {
+export function CellDetail({ cell: c, now, busy, test, ttl, replay }: { cell: Cell; now: number; busy: boolean; test: () => Promise<unknown>; ttl: number; replay: boolean }) {
   const attack = ATTACK[c.technique];
+  const { live } = useStore();
+  const [pending, setPending] = useState(false);
+  const check = async () => {
+    setPending(true);
+    try { await test(); } finally { setPending(false); }
+  };
   return (
     <>
       <h2>{attack?.name ?? c.name} on {c.host}</h2>
-      <p><span className={"cell " + c.state}>{STATE_WORD[c.state]}</span></p>
+      <p><span className={"cell " + c.state}><StateLabel state={c.state} /></span></p>
       <p>{MEANS[c.state]}</p>
       {attack && <p className="quiet">{attack.name}: {attack.means}</p>}
       {!replay && (c.state === "down" ? <p>Start the sensor first. A test cannot work without it.</p>
-        : <button className="act" disabled={busy} onClick={test}>{busy ? "Testing now" : "Test now"}</button>)}
+        : <button className="act" disabled={busy || pending || !live} onClick={check}>{busy || pending ? "Testing now" : "Test now"}</button>)}
       {c.sentence.includes("except") && <p className="loss">{c.sentence}</p>}
       <details className="more"><summary>Show details</summary>
         <p>{c.sentence}</p>

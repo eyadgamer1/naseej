@@ -48,14 +48,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => s.close();
   }, []);
 
+  // The acknowledgement may arrive before the event stream catches up.
+  // Block repeat clicks (including Finder actions) across that interval.
+  const submitting = useRef(new Set<string>());
   const start = useCallback(async (path: string, body: unknown) => {
+    const kind = path.slice(1);
+    if (data?.replay || !live) {
+      say(data?.replay ? "This recording is read-only." : "Wait for Naseej to reconnect.", true);
+      return null;
+    }
+    if (submitting.current.has(path) || jobs.some((j) => j.state === "running" && j.kind === kind)) {
+      say("A job of this type is already running.");
+      return null;
+    }
+    submitting.current.add(path);
     try {
-      return await post<Job>(path, body);
+      const job = await post<Job>(path, body);
+      setJobs((current) => current.some((j) => j.id === job.id) ? current : [job, ...current]);
+      return job;
     } catch (e) {
       say((e as Error).message, true);
       return null;
+    } finally {
+      submitting.current.delete(path);
     }
-  }, [say]);
+  }, [say, jobs, live, data?.replay]);
 
   return <Ctx.Provider value={{ data, error, jobs, version, live, start, say, note, now, setNow, hours, setHours }}>{children}</Ctx.Provider>;
 }
