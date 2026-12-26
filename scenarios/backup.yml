@@ -1,0 +1,7 @@
+title: Scheduled backup
+kind: benign
+description: The client copies a 2 MB archive to the backup share.
+source: client-01
+target: files-01
+command: [python3, /opt/lab/act.py, smb_put, "{files-01}", backup, nightly.zip, "2000000"]
+cleanup: [python3, /opt/lab/act.py, smb_del, "{files-01}", backup, nightly.zip]

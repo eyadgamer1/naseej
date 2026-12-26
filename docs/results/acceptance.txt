@@ -1,0 +1,24 @@
+PASS              gate 0  preflight measured: all nine values present
+PASS              gate 0  state and plan kept: STATE.md has 32 lines
+PASS              gate 1  known capture reaches the API: expected alert and Zeek records came back from /api
+PASS              gate 2  read-only access over checked TLS: reads work, three kinds of write are refused, an unknown certificate is refused
+PASS              gate 2  lab machines have no way out: attacker and client cannot reach 1.1.1.1; the targets reach each other
+PASS              gate 2  Zeek sees traffic between two targets: conn record for 10.77.0.30:34710 after 28 s
+PASS              gate 2  one attack, the same event in both: document 1PHosqIBqf0e8DZsseii, NASEEJ SQL injection UNION SELECT in URI, run 20261226-171156-web-inject-2f11
+PASS              gate 3  results table from Security Onion: 8 of 8 attacks caught, 17 false alerts, only Zeek caught beacon and dns-tunnel; expected detections that did not come: ssh-guess SSH::Password_Guessing
+PASS              gate 3  no target outside the lab: 34 passed in 0.35s
+PASS              gate 4  a stopped sensor took the proof away: recorded run on Security Onion (26 December 13:28): web injection on web-01 went proven, down, stale, proven
+PASS              gate 4  whole test suite, engines included: 246 passed, 1 warning in 343.92s (0:05:43)
+PASS              gate 5  three critique rounds kept: six images in each round, and what was changed
+PASS              gate 5  keyboard, accessibility, hostile text: 9 passed (46.1s) in the browser
+PASS              gate 5  guided replay under two minutes: 7 steps, 186 words, about 91 s
+PASS              gate 6  no open critical or high finding: 57 findings recorded, none critical or high is open
+PASS              gate 6  clean restart: started, stopped and started again with all 27 runs
+PASS              gate 6  no secrets and no large files in git: 234 files and the history
+PASS              gate 7  performance measured and reported: 99.5 % of 214 alerts within 10 s (target: all); 140.2 fps at worst (target: 50)
+PASS              gate 7  report: all sections, five names, 6 images, 12 runs
+PASS              gate 7  demo, team notes, prior work, readme: seven-minute plan with backup, five areas with eight questions, six sources
+PASS              gate 7  custom detections have both captures: 6 Suricata rules and 3 Zeek detections, tested in the suite above
+
+21 passed, 0 failed, 0 waiting on a human; 6 hosts watched
+NASEEJ_STATUS: COMPLETE

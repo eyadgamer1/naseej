@@ -1,0 +1,6 @@
+title: Chatty update client
+kind: benign
+description: The client asks the web server for updates again and again, at a steady pace.
+source: client-01
+target: web-01
+command: [python3, /opt/lab/act.py, poll, "http://{web-01}/updates/manifest.json", "14", "2", "0.2", "LabUpdater/4.2"]

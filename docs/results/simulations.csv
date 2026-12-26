@@ -1,0 +1,13 @@
+scenario,kind,technique,data_source,detected,hits,misses,by_suricata,by_zeek,false_alerts,run_id,exit_code
+admin-typos,benign,,security-onion,,,,0,0,0,20261226-123702-admin-typos-91b2,0
+backup,benign,,security-onion,,,,3,0,3,20261226-123803-backup-f56c,0
+beacon,attack,T1071.001,security-onion,True,Naseej::Beaconing,,0,1,0,20261226-123943-beacon-0116,0
+dns-tunnel,attack,T1071.004,security-onion,True,Naseej::DNS_Tunnel,,0,1,0,20261226-124043-dns-tunnel-0d8e,0
+exfil,attack,T1048.003,security-onion,True,9000005,,1,0,0,20261226-124102-exfil-18b6,0
+inventory-scan,benign,,security-onion,,,,13,0,13,20261226-124122-inventory-scan-37c4,0
+scan,attack,T1046,security-onion,True,9000006,,24,0,0,20261226-124212-scan-8d84,0
+smb-lateral,attack,T1021.002,security-onion,True,9000004 Naseej::Admin_Share,,2,1,0,20261226-124233-smb-lateral-37b8,0
+ssh-guess,attack,T1110,security-onion,True,9000001,SSH::Password_Guessing,56,0,0,20261226-124343-ssh-guess-e3f9,0
+tool-download,attack,T1105,security-onion,True,9000003,,4,0,0,20261226-124434-tool-download-729c,0
+update-client,benign,,security-onion,,,,0,1,1,20261226-124452-update-client-4115,0
+web-inject,attack,T1190,security-onion,True,9000002,,34,0,0,20261226-124603-web-inject-8ca7,0

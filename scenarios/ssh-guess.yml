@@ -1,0 +1,9 @@
+title: SSH password guessing
+kind: attack
+technique: T1110
+description: Hydra tries 228 common passwords against one account. None of them is correct.
+source: attacker
+target: ssh-01
+command: [hydra, -I, -l, operator, -P, /opt/lab/words.txt, -t, "4", "ssh://{ssh-01}"]
+ok_codes: [0, 255]
+expect: { suricata: [9000001], zeek: ["SSH::Password_Guessing"] }

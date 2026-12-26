@@ -1,0 +1,18 @@
+# Used only through `ssh -F`; your own SSH settings are not touched.
+Host *
+  IdentityFile D:/NaseejLab/keys/lab
+  IdentitiesOnly yes
+  UserKnownHostsFile D:/NaseejLab/keys/known_hosts
+  StrictHostKeyChecking accept-new
+  ServerAliveInterval 15
+  ConnectTimeout 10
+  LogLevel ERROR
+Host attacker
+  HostName 192.168.18.20
+  User root
+Host targets
+  HostName 192.168.18.30
+  User root
+Host so
+  HostName 192.168.18.10
+  User soadmin

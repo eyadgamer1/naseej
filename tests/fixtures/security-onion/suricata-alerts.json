@@ -1,0 +1,409 @@
+[
+  {
+    "_index": ".ds-logs-suricata.alerts-so-2026.12.26-000001",
+    "_id": "_Xjir6IBxQrtxDADc1Is",
+    "_score": 1.0,
+    "_source": {
+      "log": {
+        "file": {
+          "inode": "144282249",
+          "path": "/nsm/suricata/eve-2026-12-26-01:04.json",
+          "device_id": "64514"
+        },
+        "offset": 190818,
+        "id": {
+          "uid": "321167466460233"
+        }
+      },
+      "elastic_agent": {
+        "id": "dc669a84-d343-4c37-b18e-252413eb2844",
+        "version": "9.4.10",
+        "snapshot": false
+      },
+      "destination": {
+        "port": 80,
+        "ip": "10.77.0.20"
+      },
+      "dns": {
+        "query_name": "sqlmap"
+      },
+      "rule": {
+        "severity": 2,
+        "reference": "https://community.emergingthreats.net",
+        "rev": 10,
+        "metadata": {
+          "mitre_tactic_id": [
+            "TA0001"
+          ],
+          "affected_product": [
+            "Web_Server_Applications"
+          ],
+          "attack_target": [
+            "Web_Server"
+          ],
+          "updated_at": [
+            "2024_04_13"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "mitre_technique_id": [
+            "T1190"
+          ],
+          "mitre_technique_name": [
+            "Exploit_Public_Facing_Application"
+          ],
+          "mitre_tactic_name": [
+            "Initial_Access"
+          ],
+          "tag": [
+            "SQL_Injection"
+          ],
+          "signature_severity": [
+            "Major"
+          ],
+          "deployment": [
+            "Datacenter"
+          ]
+        },
+        "gid": 1,
+        "name": "ET SCAN Sqlmap SQL Injection Scan",
+        "ruleset": "Emerging Threats",
+        "action": "allowed",
+        "rule": "alert http $EXTERNAL_NET any -> $HTTP_SERVERS any (msg:\"ET SCAN Sqlmap SQL Injection Scan\"; flow:established,to_server; threshold: type limit, count 2, seconds 40, track by_src; http.user_agent; content:\"sqlmap\"; startswith; reference:url,sqlmap.sourceforge.net; classtype:attempted-recon; sid:2008538; rev:10; metadata:affected_product Web_Server_Applications, attack_target Web_Server, created_at 2010_07_30, deployment Datacenter, confidence Medium, signature_severity Major, tag SQL_Injection, updated_at 2024_04_13, mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public_Facing_Application;)",
+        "category": "Attempted Information Leak",
+        "uuid": "2008538"
+      },
+      "source": {
+        "port": 45775,
+        "ip": "10.77.0.205"
+      },
+      "message": "{\"timestamp\":\"2026-12-26T01:06:01.141961+0000\",\"flow_id\":321167466460233,\"in_iface\":\"bond0\",\"event_type\":\"alert\",\"src_ip\":\"10.77.0.205\",\"src_port\":45775,\"dest_ip\":\"10.77.0.20\",\"dest_port\":80,\"proto\":\"TCP\",\"ip_v\":4,\"pkt_src\":\"wire/pcap\",\"metadata\":{\"flowbits\":[\"http.dottedquadhost\"]},\"community_id\":\"1:yFmY0SMLWhdXVDfU4RRVYocQ64A=\",\"tx_id\":0,\"alert\":{\"action\":\"allowed\",\"gid\":1,\"signature_id\":2008538,\"rev\":10,\"signature\":\"ET SCAN Sqlmap SQL Injection Scan\",\"category\":\"Attempted Information Leak\",\"severity\":2,\"metadata\":{\"affected_product\":[\"Web_Server_Applications\"],\"attack_target\":[\"Web_Server\"],\"confidence\":[\"Medium\"],\"created_at\":[\"2010_07_30\"],\"deployment\":[\"Datacenter\"],\"mitre_tactic_id\":[\"TA0001\"],\"mitre_tactic_name\":[\"Initial_Access\"],\"mitre_technique_id\":[\"T1190\"],\"mitre_technique_name\":[\"Exploit_Public_Facing_Application\"],\"signature_severity\":[\"Major\"],\"tag\":[\"SQL_Injection\"],\"updated_at\":[\"2024_04_13\"]},\"rule\":\"alert http $EXTERNAL_NET any -> $HTTP_SERVERS any (msg:\\\"ET SCAN Sqlmap SQL Injection Scan\\\"; flow:established,to_server; threshold: type limit, count 2, seconds 40, track by_src; http.user_agent; content:\\\"sqlmap\\\"; startswith; reference:url,sqlmap.sourceforge.net; classtype:attempted-recon; sid:2008538; rev:10; metadata:affected_product Web_Server_Applications, attack_target Web_Server, created_at 2010_07_30, deployment Datacenter, confidence Medium, signature_severity Major, tag SQL_Injection, updated_at 2024_04_13, mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public_Facing_Application;)\"},\"app_proto\":\"http\",\"direction\":\"to_server\",\"payload_printable\":\"GET /products?id=1 HTTP/1.1\\r\\nCache-Control: no-cache\\r\\nUser-Agent: sqlmap/1.9.6#pip (https://sqlmap.org)\\r\\nHost: 10.77.0.20\\r\\nAccept: */*\\r\\nAccept-Encoding: gzip,deflate\\r\\nConnection: close\\r\\n\\r\\n\",\"stream\":1,\"packet\":\"Ak4KTQAUAk4KTQDNCABFAAAoAAAAAEAGZVYKTQDNCk0AFLLPAFAAAASlAAAUHVAQ+vDThwAAAAAAAAAA\",\"packet_info\":{\"linktype\":1,\"linktype_name\":\"EN10MB\"},\"capture_file\":\"/nsm/suripcap/1/so-pcap.1798247077\"}",
+      "network": {
+        "community_id": "1:yFmY0SMLWhdXVDfU4RRVYocQ64A=",
+        "data": {
+          "decoded": "GET /products?id=1 HTTP/1.1\r\nCache-Control: no-cache\r\nUser-Agent: sqlmap/1.9.6#pip (https://sqlmap.org)\r\nHost: 10.77.0.20\r\nAccept: */*\r\nAccept-Encoding: gzip,deflate\r\nConnection: close\r\n\r\n"
+        },
+        "transport": "tcp",
+        "packet_source": "wire/pcap",
+        "private_ip": [
+          "10.77.0.205",
+          "10.77.0.20"
+        ]
+      },
+      "tags": [
+        "alert",
+        "alert"
+      ],
+      "input": {
+        "type": "filestream"
+      },
+      "observer": {
+        "ingress": {
+          "interface": {
+            "name": "bond0"
+          }
+        },
+        "name": "so-eval"
+      },
+      "@timestamp": "2026-12-26T01:06:01.141Z",
+      "ecs": {
+        "version": "8.0.0"
+      },
+      "related": {
+        "ip": [
+          "10.77.0.205",
+          "10.77.0.20"
+        ]
+      },
+      "data_stream": {
+        "namespace": "so",
+        "type": "logs",
+        "dataset": "suricata"
+      },
+      "suricata": {
+        "capture_file": "/nsm/suripcap/1/so-pcap.1798247077"
+      },
+      "event": {
+        "severity": 2,
+        "agent_id_status": "missing",
+        "ingested": "2026-12-26T01:06:12Z",
+        "module": "suricata",
+        "category": "network",
+        "dataset": "suricata.alert",
+        "severity_label": "medium"
+      }
+    }
+  },
+  {
+    "_index": ".ds-logs-suricata.alerts-so-2026.12.26-000001",
+    "_id": "AHjir6IBxQrtxDADc1Ms",
+    "_score": 1.0,
+    "_source": {
+      "log": {
+        "file": {
+          "inode": "144282249",
+          "path": "/nsm/suricata/eve-2026-12-26-01:04.json",
+          "device_id": "64514"
+        },
+        "offset": 194337,
+        "id": {
+          "uid": "386103305140646"
+        }
+      },
+      "elastic_agent": {
+        "id": "dc669a84-d343-4c37-b18e-252413eb2844",
+        "version": "9.4.10",
+        "snapshot": false
+      },
+      "destination": {
+        "port": 80,
+        "ip": "10.77.0.20"
+      },
+      "dns": {
+        "query_name": "UNION"
+      },
+      "rule": {
+        "severity": 1,
+        "reference": "https://community.emergingthreats.net",
+        "rev": 18,
+        "metadata": {
+          "mitre_tactic_id": [
+            "TA0001"
+          ],
+          "affected_product": [
+            "Web_Server_Applications"
+          ],
+          "attack_target": [
+            "Web_Server"
+          ],
+          "updated_at": [
+            "2024_11_28"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "mitre_technique_id": [
+            "T1190"
+          ],
+          "mitre_technique_name": [
+            "Exploit_Public_Facing_Application"
+          ],
+          "mitre_tactic_name": [
+            "Initial_Access"
+          ],
+          "tag": [
+            "SQL_Injection"
+          ],
+          "signature_severity": [
+            "Major"
+          ],
+          "deployment": [
+            "Datacenter"
+          ]
+        },
+        "gid": 1,
+        "name": "ET WEB_SERVER Possible SQL Injection Attempt UNION SELECT in HTTP URI",
+        "ruleset": "Emerging Threats",
+        "action": "allowed",
+        "rule": "alert http $EXTERNAL_NET any -> $HOME_NET any (msg:\"ET WEB_SERVER Possible SQL Injection Attempt UNION SELECT in HTTP URI\"; flow:established,to_server; http.uri; content:\"UNION\"; fast_pattern; nocase; content:\"SELECT\"; nocase; within:100; pcre:\"/UNION.+SELECT.+(?:\\x3b|\\x253b)/i\"; reference:url,en.wikipedia.org/wiki/SQL_injection; classtype:web-application-attack; sid:2006446; rev:18; metadata:affected_product Web_Server_Applications, attack_target Web_Server, created_at 2010_07_30, deployment Datacenter, confidence Medium, signature_severity Major, tag SQL_Injection, updated_at 2024_11_28, mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public_Facing_Application;)",
+        "category": "Web Application Attack",
+        "uuid": "2006446"
+      },
+      "source": {
+        "port": 45776,
+        "ip": "10.77.0.205"
+      },
+      "message": "{\"timestamp\":\"2026-12-26T01:06:01.156610+0000\",\"flow_id\":386103305140646,\"in_iface\":\"bond0\",\"event_type\":\"alert\",\"src_ip\":\"10.77.0.205\",\"src_port\":45776,\"dest_ip\":\"10.77.0.20\",\"dest_port\":80,\"proto\":\"TCP\",\"ip_v\":4,\"pkt_src\":\"wire/pcap\",\"metadata\":{\"flowbits\":[\"http.dottedquadhost\"]},\"community_id\":\"1:Z2IrQ+3yj8xQ+LiY/vhIkj0VoAw=\",\"tx_id\":0,\"alert\":{\"action\":\"allowed\",\"gid\":1,\"signature_id\":2006446,\"rev\":18,\"signature\":\"ET WEB_SERVER Possible SQL Injection Attempt UNION SELECT in HTTP URI\",\"category\":\"Web Application Attack\",\"severity\":1,\"metadata\":{\"affected_product\":[\"Web_Server_Applications\"],\"attack_target\":[\"Web_Server\"],\"confidence\":[\"Medium\"],\"created_at\":[\"2010_07_30\"],\"deployment\":[\"Datacenter\"],\"mitre_tactic_id\":[\"TA0001\"],\"mitre_tactic_name\":[\"Initial_Access\"],\"mitre_technique_id\":[\"T1190\"],\"mitre_technique_name\":[\"Exploit_Public_Facing_Application\"],\"signature_severity\":[\"Major\"],\"tag\":[\"SQL_Injection\"],\"updated_at\":[\"2024_11_28\"]},\"rule\":\"alert http $EXTERNAL_NET any -> $HOME_NET any (msg:\\\"ET WEB_SERVER Possible SQL Injection Attempt UNION SELECT in HTTP URI\\\"; flow:established,to_server; http.uri; content:\\\"UNION\\\"; fast_pattern; nocase; content:\\\"SELECT\\\"; nocase; within:100; pcre:\\\"/UNION.+SELECT.+(?:\\\\x3b|\\\\x253b)/i\\\"; reference:url,en.wikipedia.org/wiki/SQL_injection; classtype:web-application-attack; sid:2006446; rev:18; metadata:affected_product Web_Server_Applications, attack_target Web_Server, created_at 2010_07_30, deployment Datacenter, confidence Medium, signature_severity Major, tag SQL_Injection, updated_at 2024_11_28, mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public_Facing_Application;)\"},\"app_proto\":\"http\",\"direction\":\"to_server\",\"payload_printable\":\"GET /products?id=1&XjSi=5463%20AND%201%3D1%20UNION%20ALL%20SELECT%201%2CNULL%2C%27%3Cscript%3Ealert%28%22XSS%22%29%3C%2Fscript%3E%27%2Ctable_name%20FROM%20information_schema.tables%20WHERE%202%3E1--%2F%2A%2A%2F%3B%20EXEC%20xp_cmdshell%28%27cat%20..%2F..%2F..%2Fetc%2Fpasswd%27%29%23 HTTP/1.1\\r\\nCache-Control: no-cache\\r\\nUser-Agent: sqlmap/1.9.6#pip (https://sqlmap.org)\\r\\nHost: 10.77.0.20\\r\\nAccept: */*\\r\\nAccept-Encoding: gzip,deflate\\r\\nConnection: close\\r\\n\\r\\n\",\"stream\":1,\"packet\":\"Ak4KTQAUAk4KTQDNCABFAAAoAAAAAEAGZVYKTQDNCk0AFLLQAFAAAAWtAAAUHVAQ+vDSfgAAAAAAAAAA\",\"packet_info\":{\"linktype\":1,\"linktype_name\":\"EN10MB\"},\"capture_file\":\"/nsm/suripcap/1/so-pcap.1798247077\"}",
+      "network": {
+        "community_id": "1:Z2IrQ+3yj8xQ+LiY/vhIkj0VoAw=",
+        "data": {
+          "decoded": "GET /products?id=1&XjSi=5463%20AND%201%3D1%20UNION%20ALL%20SELECT%201%2CNULL%2C%27%3Cscript%3Ealert%28%22XSS%22%29%3C%2Fscript%3E%27%2Ctable_name%20FROM%20information_schema.tables%20WHERE%202%3E1--%2F%2A%2A%2F%3B%20EXEC%20xp_cmdshell%28%27cat%20..%2F..%2F..%2Fetc%2Fpasswd%27%29%23 HTTP/1.1\r\nCache-Control: no-cache\r\nUser-Agent: sqlmap/1.9.6#pip (https://sqlmap.org)\r\nHost: 10.77.0.20\r\nAccept: */*\r\nAccept-Encoding: gzip,deflate\r\nConnection: close\r\n\r\n"
+        },
+        "transport": "tcp",
+        "packet_source": "wire/pcap",
+        "private_ip": [
+          "10.77.0.205",
+          "10.77.0.20"
+        ]
+      },
+      "tags": [
+        "alert",
+        "alert"
+      ],
+      "input": {
+        "type": "filestream"
+      },
+      "observer": {
+        "ingress": {
+          "interface": {
+            "name": "bond0"
+          }
+        },
+        "name": "so-eval"
+      },
+      "@timestamp": "2026-12-26T01:06:01.156Z",
+      "ecs": {
+        "version": "8.0.0"
+      },
+      "related": {
+        "ip": [
+          "10.77.0.205",
+          "10.77.0.20"
+        ]
+      },
+      "data_stream": {
+        "namespace": "so",
+        "type": "logs",
+        "dataset": "suricata"
+      },
+      "suricata": {
+        "capture_file": "/nsm/suripcap/1/so-pcap.1798247077"
+      },
+      "event": {
+        "severity": 3,
+        "agent_id_status": "missing",
+        "ingested": "2026-12-26T01:06:23Z",
+        "module": "suricata",
+        "category": "network",
+        "dataset": "suricata.alert",
+        "severity_label": "high"
+      }
+    }
+  },
+  {
+    "_index": ".ds-logs-suricata.alerts-so-2026.12.26-000001",
+    "_id": "AXjir6IBxQrtxDADc1Ms",
+    "_score": 1.0,
+    "_source": {
+      "log": {
+        "file": {
+          "inode": "144282249",
+          "path": "/nsm/suricata/eve-2026-12-26-01:04.json",
+          "device_id": "64514"
+        },
+        "offset": 196796,
+        "id": {
+          "uid": "386103305140646"
+        }
+      },
+      "elastic_agent": {
+        "id": "dc669a84-d343-4c37-b18e-252413eb2844",
+        "version": "9.4.10",
+        "snapshot": false
+      },
+      "destination": {
+        "port": 80,
+        "ip": "10.77.0.20"
+      },
+      "dns": {
+        "query_name": "</script>"
+      },
+      "rule": {
+        "severity": 1,
+        "reference": "https://community.emergingthreats.net",
+        "rev": 9,
+        "metadata": {
+          "affected_product": [
+            "Web_Server_Applications"
+          ],
+          "attack_target": [
+            "Web_Server"
+          ],
+          "updated_at": [
+            "2024_03_06"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "tag": [
+            "Cross_Site_Scripting",
+            "XSS"
+          ],
+          "signature_severity": [
+            "Major"
+          ],
+          "deployment": [
+            "Datacenter"
+          ]
+        },
+        "gid": 1,
+        "name": "ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt",
+        "ruleset": "Emerging Threats",
+        "action": "allowed",
+        "rule": "alert http $EXTERNAL_NET any -> $HTTP_SERVERS any (msg:\"ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt\"; flow:established,to_server; http.uri; content:\"</script>\"; nocase; reference:url,ha.ckers.org/xss.html; classtype:web-application-attack; sid:2009714; rev:9; metadata:affected_product Web_Server_Applications, attack_target Web_Server, created_at 2010_07_30, deployment Datacenter, confidence Medium, signature_severity Major, tag XSS, tag Cross_Site_Scripting, updated_at 2024_03_06;)",
+        "category": "Web Application Attack",
+        "uuid": "2009714"
+      },
+      "source": {
+        "port": 45776,
+        "ip": "10.77.0.205"
+      },
+      "message": "{\"timestamp\":\"2026-12-26T01:06:01.156610+0000\",\"flow_id\":386103305140646,\"in_iface\":\"bond0\",\"event_type\":\"alert\",\"src_ip\":\"10.77.0.205\",\"src_port\":45776,\"dest_ip\":\"10.77.0.20\",\"dest_port\":80,\"proto\":\"TCP\",\"ip_v\":4,\"pkt_src\":\"wire/pcap\",\"metadata\":{\"flowbits\":[\"http.dottedquadhost\"]},\"community_id\":\"1:Z2IrQ+3yj8xQ+LiY/vhIkj0VoAw=\",\"tx_id\":0,\"alert\":{\"action\":\"allowed\",\"gid\":1,\"signature_id\":2009714,\"rev\":9,\"signature\":\"ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt\",\"category\":\"Web Application Attack\",\"severity\":1,\"metadata\":{\"affected_product\":[\"Web_Server_Applications\"],\"attack_target\":[\"Web_Server\"],\"confidence\":[\"Medium\"],\"created_at\":[\"2010_07_30\"],\"deployment\":[\"Datacenter\"],\"signature_severity\":[\"Major\"],\"tag\":[\"Cross_Site_Scripting\",\"XSS\"],\"updated_at\":[\"2024_03_06\"]},\"rule\":\"alert http $EXTERNAL_NET any -> $HTTP_SERVERS any (msg:\\\"ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt\\\"; flow:established,to_server; http.uri; content:\\\"</script>\\\"; nocase; reference:url,ha.ckers.org/xss.html; classtype:web-application-attack; sid:2009714; rev:9; metadata:affected_product Web_Server_Applications, attack_target Web_Server, created_at 2010_07_30, deployment Datacenter, confidence Medium, signature_severity Major, tag XSS, tag Cross_Site_Scripting, updated_at 2024_03_06;)\"},\"app_proto\":\"http\",\"direction\":\"to_server\",\"payload_printable\":\"GET /products?id=1&XjSi=5463%20AND%201%3D1%20UNION%20ALL%20SELECT%201%2CNULL%2C%27%3Cscript%3Ealert%28%22XSS%22%29%3C%2Fscript%3E%27%2Ctable_name%20FROM%20information_schema.tables%20WHERE%202%3E1--%2F%2A%2A%2F%3B%20EXEC%20xp_cmdshell%28%27cat%20..%2F..%2F..%2Fetc%2Fpasswd%27%29%23 HTTP/1.1\\r\\nCache-Control: no-cache\\r\\nUser-Agent: sqlmap/1.9.6#pip (https://sqlmap.org)\\r\\nHost: 10.77.0.20\\r\\nAccept: */*\\r\\nAccept-Encoding: gzip,deflate\\r\\nConnection: close\\r\\n\\r\\n\",\"stream\":1,\"packet\":\"Ak4KTQAUAk4KTQDNCABFAAAoAAAAAEAGZVYKTQDNCk0AFLLQAFAAAAWtAAAUHVAQ+vDSfgAAAAAAAAAA\",\"packet_info\":{\"linktype\":1,\"linktype_name\":\"EN10MB\"},\"capture_file\":\"/nsm/suripcap/1/so-pcap.1798247077\"}",
+      "network": {
+        "community_id": "1:Z2IrQ+3yj8xQ+LiY/vhIkj0VoAw=",
+        "data": {
+          "decoded": "GET /products?id=1&XjSi=5463%20AND%201%3D1%20UNION%20ALL%20SELECT%201%2CNULL%2C%27%3Cscript%3Ealert%28%22XSS%22%29%3C%2Fscript%3E%27%2Ctable_name%20FROM%20information_schema.tables%20WHERE%202%3E1--%2F%2A%2A%2F%3B%20EXEC%20xp_cmdshell%28%27cat%20..%2F..%2F..%2Fetc%2Fpasswd%27%29%23 HTTP/1.1\r\nCache-Control: no-cache\r\nUser-Agent: sqlmap/1.9.6#pip (https://sqlmap.org)\r\nHost: 10.77.0.20\r\nAccept: */*\r\nAccept-Encoding: gzip,deflate\r\nConnection: close\r\n\r\n"
+        },
+        "transport": "tcp",
+        "packet_source": "wire/pcap",
+        "private_ip": [
+          "10.77.0.205",
+          "10.77.0.20"
+        ]
+      },
+      "tags": [
+        "alert",
+        "alert"
+      ],
+      "input": {
+        "type": "filestream"
+      },
+      "observer": {
+        "ingress": {
+          "interface": {
+            "name": "bond0"
+          }
+        },
+        "name": "so-eval"
+      },
+      "@timestamp": "2026-12-26T01:06:01.156Z",
+      "ecs": {
+        "version": "8.0.0"
+      },
+      "related": {
+        "ip": [
+          "10.77.0.205",
+          "10.77.0.20"
+        ]
+      },
+      "data_stream": {
+        "namespace": "so",
+        "type": "logs",
+        "dataset": "suricata"
+      },
+      "suricata": {
+        "capture_file": "/nsm/suripcap/1/so-pcap.1798247077"
+      },
+      "event": {
+        "severity": 3,
+        "agent_id_status": "missing",
+        "ingested": "2026-12-26T01:06:23Z",
+        "module": "suricata",
+        "category": "network",
+        "dataset": "suricata.alert",
+        "severity_label": "high"
+      }
+    }
+  }
+]
+

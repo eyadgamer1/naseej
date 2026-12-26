@@ -1,0 +1,343 @@
+#!/usr/bin/env python
+"""Check every gate of the brief: uv run python scripts/acceptance
+
+Prints one line per check (PASS, FAIL or WAITING_ON_HUMAN) and ends with exactly one NASEEJ_STATUS line. It needs the three
+lab machines and Docker Desktop, takes about 15 minutes, and runs one new attack through Security Onion itself.
+A check waits on a human only when HUMAN_STEPS.md has an open item, "- [ ] [<check name>] ...", that names it.
+"""
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+os.environ["NASEEJ_SOURCE"] = "security-onion"
+import httpx  # noqa: E402
+from naseej import pcap, replay, sim  # noqa: E402
+from naseej.cli import PORT  # noqa: E402
+from naseej.config import DATA, PCAPS, ROOT, Settings, inventory, read_env  # noqa: E402
+from naseej.db import DB  # noqa: E402
+from naseej.elastic import ElasticSource  # noqa: E402
+from naseej.lab import Lab  # noqa: E402
+
+settings = Settings.load()
+results: list[tuple[str, str]] = []
+human = (ROOT / "HUMAN_STEPS.md").read_text(encoding="utf-8") if (ROOT / "HUMAN_STEPS.md").exists() else ""
+
+
+def check(gate: str, name: str) -> Callable:
+    """Run a check now. It returns a short fact to print, or raises with the reason why it failed."""
+    def wrap(f: Callable[[], str]) -> Callable:
+        try:
+            state, fact = "PASS", f()
+        except Exception as e:
+            waiting = re.search(rf"^- \[ \] \[{re.escape(name)}\]", human, re.M)
+            state, fact = "WAITING_ON_HUMAN" if waiting else "FAIL", f"{type(e).__name__}: {e}"
+        results.append((state, name))
+        print(f"{state:17} {gate:7} {name}: {' '.join(str(fact).split())[:300]}", flush=True)
+        return f
+    return wrap
+
+
+def need(ok, why: str) -> None:
+    if not ok:
+        raise AssertionError(why)
+
+
+def text(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def command(*argv: str, cwd: Path = ROOT, timeout: float = 1500, **env: str) -> str:
+    p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                       stdin=subprocess.DEVNULL, env=os.environ | env)
+    need(p.returncode == 0, f"{' '.join(argv[:4])} ended with {p.returncode}: {(p.stdout + p.stderr)[-250:]}")
+    return p.stdout
+
+
+# --- 0. setup ---------------------------------------------------------------------------------------------------------
+@check("gate 0", "preflight measured")
+def _():
+    t = text("docs/PREFLIGHT.md")
+    for item in ("CPU", "virtualization", "RAM installed", "RAM free", "Disk C:", "Disk D:", "Hypervisor", "Hyper-V", "Docker"):
+        row = re.search(rf"^\|[^|]*{re.escape(item)}[^|]*\|\s*([^|]+)\|", t, re.M)
+        need(row and row[1].strip(), f"no measured value for {item}")
+    return "all nine values present"
+
+
+@check("gate 0", "state and plan kept")
+def _():
+    lines = len(text("STATE.md").splitlines())
+    need(lines < 80, f"STATE.md has {lines} lines")
+    need((ROOT / "docs/PLAN.md").exists() and (ROOT / "docs/TOOLING.md").exists(), "plan or tooling map missing")
+    return f"STATE.md has {lines} lines"
+
+
+# --- 1. development pipeline ------------------------------------------------------------------------------------------
+@check("gate 1", "known capture reaches the API")
+def _():
+    out = command("uv", "run", "pytest", "-q", "tests/test_engine.py", "-k", "reaches_the_api")
+    need("1 passed" in out, out[-200:])
+    return "expected alert and Zeek records came back from /api"
+
+
+# --- 2. Security Onion ------------------------------------------------------------------------------------------------
+source = ElasticSource(None, settings, Lab())
+
+
+@check("gate 2", "read-only access over checked TLS")
+def _():
+    need(settings.es_url.startswith("https://") and settings.es_ca, "no HTTPS address or CA certificate")
+    source.search("logs-zeek-so", {"size": 0})
+    # The index to delete does not exist, so that a mistake in the permissions would cost nothing.
+    for method, path in (("PUT", "/logs-zeek-so/_doc/naseej-acceptance"), ("DELETE", "/logs-naseej-none"),
+                         ("POST", "/so-detection/_doc")):
+        code = source.http.request(method, path, json=None if method == "DELETE" else {}).status_code
+        need(code == 403, f"{method} {path} answered {code}, not 403")
+    try:
+        httpx.get(settings.es_url, timeout=10)
+    except httpx.ConnectError as e:
+        need("CERTIFICATE_VERIFY_FAILED" in str(e), str(e))
+        return "reads work, three kinds of write are refused, an unknown certificate is refused"
+    raise AssertionError("a connection without the CA certificate was accepted")
+
+
+@check("gate 2", "lab machines have no way out")
+def _():
+    lab = Lab()
+    for host in ("attacker", "client-01"):
+        p = lab.exec(host, ["ping", "-c", "1", "-W", "2", "1.1.1.1"])
+        need(p.returncode != 0, f"{host} reached the internet")
+    need(lab.exec("client-01", ["ping", "-c", "1", "-W", "2", "10.77.0.20"]).returncode == 0, "targets cannot reach each other")
+    return "attacker and client cannot reach 1.1.1.1; the targets reach each other"
+
+
+@check("gate 2", "Zeek sees traffic between two targets")
+def _():
+    began = time.time()
+    p = Lab().exec("client-01", ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code} %{local_port}", "http://10.77.0.20/"])
+    code, port = p.stdout.split()
+    need(code == "200", f"web-01 answered {code}")
+    while time.time() < began + 120:
+        hits = source.search("logs-zeek-so", {"size": 5, "query": {"bool": {"filter": [
+            {"term": {"event.dataset": "zeek.conn"}}, {"term": {"source.ip": "10.77.0.30"}},
+            {"term": {"source.port": int(port)}}, {"range": {"@timestamp": {"gte": int((began - 5) * 1000), "format": "epoch_millis"}}}]}}})
+        if hits["hits"]["hits"]:
+            return f"conn record for 10.77.0.30:{port} after {time.time() - began:.0f} s"
+        time.sleep(2)
+    raise AssertionError("no conn record within 120 s")
+
+
+@check("gate 2", "one attack, the same event in both")
+def _():
+    db = DB(DATA / "acceptance.db")
+    src = ElasticSource(db, settings, Lab())
+    s = sim.load_all()["web-inject"]
+    r = sim.run(s, src.lab, db, lambda f, i, a, b: src.observe(f, i, a, b, s))
+    need(r["ok"] and r["score"]["hits"] == [9000002], f"score {r['score']}")
+    ours = next(e for i in r["alerts"] if (e := db.event(i)).sid == 9000002)
+    [theirs] = src.search("logs-suricata.alerts-so", {"query": {"ids": {"values": [ours.id]}}})["hits"]["hits"]
+    need(json.loads(theirs["_source"]["message"]) == ours.raw, "the stored records differ")
+    return f"document {ours.id}, {theirs['_source']['rule']['name']}, run {r['id']}"
+
+
+# --- 3. simulations ---------------------------------------------------------------------------------------------------
+@check("gate 3", "results table from Security Onion")
+def _():
+    tables = sorted((DATA / "results").glob("*-security-onion.csv"))
+    need(tables, "no results table; run `naseej sim run all`")
+    rows = list(csv.DictReader(open(tables[-1], encoding="utf-8")))
+    attacks, benign = [r for r in rows if r["kind"] == "attack"], [r for r in rows if r["kind"] == "benign"]
+    need(len(attacks) == 8 and len(benign) == 4, f"{len(attacks)} attacks and {len(benign)} benign runs")
+    db = DB(DATA / "security-onion.db")
+    for r in rows:
+        run = db.get("run", r["run_id"])
+        need(r["data_source"] == "security-onion", f"{r['scenario']} comes from {r['data_source'] or 'nowhere'}")
+        need(run and (DATA / "runs" / run["pcap"]).exists(), f"{r['scenario']} has no stored run and capture")
+        need(run["score"]["false_alerts"] == int(r["false_alerts"]), f"{r['scenario']}: table and run differ")
+    caught = [r for r in attacks if r["detected"] == "True"]
+    zeek_only = [r["scenario"] for r in caught if r["by_suricata"] == "0" and r["by_zeek"] != "0"]
+    need(zeek_only, "no attack was caught by Zeek and missed by Suricata")
+    missed = [f"{r['scenario']} {r['misses']}" for r in attacks if r["misses"]]
+    return (f"{len(caught)} of 8 attacks caught, {sum(int(r['false_alerts']) for r in benign)} false alerts, only Zeek caught "
+            f"{' and '.join(zeek_only)}; expected detections that did not come: {', '.join(missed) or 'none'}")
+
+
+@check("gate 3", "no target outside the lab")
+def _():
+    out = command("uv", "run", "pytest", "-q", "tests/test_sim.py")
+    return out.strip().splitlines()[-1]
+
+
+# --- 4. proof loop ----------------------------------------------------------------------------------------------------
+@check("gate 4", "a stopped sensor took the proof away")
+def _():
+    service, rec = replay.load()
+    need(rec["source"] == "security-onion", f"the recording comes from {rec['source']}")
+    ledger = service.db.ledger()
+    gap = next((e for e in ledger if e["kind"] == "gap_start" and e["data"]["engine"] == "suricata"), None)
+    need(gap, "the recording holds no stopped sensor")
+    back = next(e for e in ledger if e["kind"] == "gap_end" and e["data"]["engine"] == "suricata" and e["ts"] > gap["ts"])
+
+    def state(t: float) -> str:
+        return service._cell(ledger, "web-01", "T1190", t).state
+    again = next(e for e in ledger if e["kind"] == "canary_seen" and e["host"] == "web-01" and e["technique"] == "T1190"
+                 and e["ts"] > back["ts"])
+    path = [state(gap["ts"] - 1), state(back["ts"] - 1), state(back["ts"] + 1), state(again["ts"] + 1)]
+    need(path == ["proven", "down", "stale", "proven"], f"states were {path}")
+    return f"recorded run on Security Onion ({time.strftime('%d %B %H:%M', time.localtime(gap['ts']))}): web injection on web-01 went " + ", ".join(path)
+
+
+@check("gate 4", "whole test suite, engines included")
+def _():
+    return command("uv", "run", "pytest", "-q", COLUMNS="240").strip().splitlines()[-1]
+
+
+# --- 5. interface -----------------------------------------------------------------------------------------------------
+@check("gate 5", "three critique rounds kept")
+def _():
+    for n in (1, 2, 3):
+        images = {p.name for p in (ROOT / f"docs/design/round-{n}").glob("cloth-*.png")}
+        want = {f"cloth-{w}-{t}.png" for w in (1440, 1920, 390) for t in ("day", "night")}
+        need(want <= images, f"round {n} lacks {sorted(want - images)}")
+    need(len(re.findall(r"^## Round", text("docs/design/CRITIQUE.md"), re.M)) >= 3, "CRITIQUE.md describes fewer rounds")
+    return "six images in each round, and what was changed"
+
+
+@check("gate 5", "keyboard, accessibility, hostile text")
+def _():
+    # /d: without it, cmd runs the user's AutoRun setting first, which may change the folder.
+    npm = ("cmd", "/d", "/c") if os.name == "nt" else ()
+    command(*npm, "npm", "run", "build", cwd=ROOT / "frontend")
+    command(*npm, "npm", "test", cwd=ROOT / "frontend")
+    out = command(*npm, "npx", "playwright", "test", cwd=ROOT / "frontend")
+    return re.search(r"\d+ passed.*", out)[0] + " in the browser"
+
+
+@check("gate 5", "guided replay under two minutes")
+def _():
+    steps = json.loads(text("recordings/demo/recording.json"))["steps"]
+    words = sum(len(s["text"].split()) for s in steps)
+    seconds = words / 200 * 60 + 5 * len(steps)  # reading at 200 words a minute, and five seconds to look at each step
+    need(seconds < 120, f"about {seconds:.0f} s")
+    return f"{len(steps)} steps, {words} words, about {seconds:.0f} s"
+
+
+# --- 6. hardening -----------------------------------------------------------------------------------------------------
+@check("gate 6", "no open critical or high finding")
+def _():
+    rows = re.findall(r"^\| *\d+ *\| *(\w+) *\|.*\| *(\w[\w ]*?) *\|$", text("docs/REVIEW.md"), re.M)
+    need(rows, "docs/REVIEW.md lists no findings")
+    still = [r for r in rows if r[0].lower() in ("critical", "high") and r[1].lower() != "fixed"]
+    need(not still, f"{len(still)} open")
+    return f"{len(rows)} findings recorded, none critical or high is open"
+
+
+@check("gate 6", "clean restart")
+def _():
+    base = f"http://127.0.0.1:{PORT}/api"
+    seen = []
+    for _ in range(2):
+        log = open(DATA / "acceptance-up.log", "ab")
+        p = subprocess.Popen([sys.executable, "-m", "naseej.cli", "up"], cwd=ROOT, stdout=log, stderr=log,
+                             stdin=subprocess.DEVNULL)
+        try:
+            end = time.time() + 180
+            while True:
+                try:
+                    cloth = httpx.get(f"{base}/cloth?hours=24", timeout=30).json()
+                    break
+                except httpx.TransportError:
+                    need(p.poll() is None and time.time() < end, "naseej up did not answer; see data/acceptance-up.log")
+                    time.sleep(1)
+            seen.append((cloth["source"], len(httpx.get(f"{base}/lab", timeout=30).json()["runs"])))
+        finally:
+            command("uv", "run", "naseej", "down")
+        p.wait(60)
+    need(seen[0] == seen[1] and seen[0][0] == "security-onion" and seen[0][1], f"before and after: {seen}")
+    return f"started, stopped and started again with all {seen[0][1]} runs"
+
+
+@check("gate 6", "no secrets and no large files in git")
+def _():
+    secrets = [v for k, v in read_env().items() if re.search(r"PASSWORD|TOKEN|SECRET", k) and len(v) >= 12]
+    need(len(secrets) >= 3, "no lab secrets found to compare with")
+    files = [ROOT / f for f in command("git", "ls-files").splitlines()]
+    for f in files:
+        blob = f.read_bytes()
+        need(not any(s.encode() in blob for s in secrets), f"{f.name} contains a lab secret")
+        need(len(blob) < 10_000_000, f"{f.name} has {len(blob) / 1e6:.0f} MB")
+    history = command("git", "log", "-p", "--all", "--no-color", "--text")
+    need(not any(s in history for s in secrets), "the git history contains a lab secret")
+    need(not command("git", "ls-files", ".env").strip(), ".env is tracked")
+    return f"{len(files)} files and the history"
+
+
+# --- 7. handover ------------------------------------------------------------------------------------------------------
+@check("gate 7", "performance measured and reported")
+def _():
+    late, frames = (json.loads((ROOT / "docs/results" / f).read_text(encoding="utf-8")) for f in ("latency.json", "frames.json"))
+    report = text("docs/REPORT.md")
+    fps = [r["fps"] for r in frames["runs"]]
+    for value in (late["read_by_agent_to_naseej_s"]["median"], late["within_10_s_percent"], *fps):
+        need(str(value) in report, f"{value} is not in the report")
+    need(frames["hosts"] == 20 and frames["rows"] == 288, "measured with the wrong size")
+    return (f"{late['within_10_s_percent']} % of {late['alerts']} alerts within 10 s (target: all); "
+            f"{min(fps)} fps at worst (target: 50)")
+
+
+@check("gate 7", "report")
+def _():
+    t = text("docs/REPORT.md")
+    for part in ("Problem", "Design", "Security Onion setup", "Simulations", "Results", "Limits", "Prior work", "References"):
+        need(re.search(rf"^#+ .*{part}", t, re.M | re.I), f"no section on {part}")
+    for name in ("Eyad Yasser", "Abdelrahman Tageldin", "Ahmed Sherif Elgazairy", "Ziad Belal Antar Foad", "Seif Eldeen Emad"):
+        need(name in t, f"{name} is missing on the cover")
+    images = re.findall(r"!\[[^\]]+\]\(([^)]+)\)", t)
+    need(len(images) >= 5 and all((ROOT / "docs" / i).exists() for i in images), "too few images, or a broken link")
+    table = list(csv.DictReader(open(ROOT / "docs/results/simulations.csv", encoding="utf-8")))
+    for r in table:
+        row = re.search(rf"^\| *{re.escape(sim.load_all()[r['scenario']].title)} *\|.*$", t, re.M)
+        need(row, f"{r['scenario']} is not in the results table")
+        need(r["kind"] == "attack" or re.search(rf"\| *{r['false_alerts']} *\|", row[0]), f"{r['scenario']}: numbers differ")
+    return f"all sections, five names, {len(images)} images, {len(table)} runs"
+
+
+@check("gate 7", "demo, team notes, prior work, readme")
+def _():
+    demo, team, prior, readme = (text(f) for f in ("docs/DEMO.md", "docs/TEAM.md", "docs/PRIOR_ART.md", "README.md"))
+    need("7 minutes" in demo and "naseej demo" in demo, "DEMO.md lacks the time plan or the backup")
+    areas = re.split(r"^## \d\. ", team, flags=re.M)[1:]
+    need(len(areas) == 5, f"{len(areas)} areas")
+    for a in areas:
+        need(len(re.findall(r"^\d\. \*", a, re.M)) == 8, f"area {a.splitlines()[0]} does not have eight questions")
+    for link in ("socprime.com", "12730884", "2608.31062", "nsdi26", "dalton", "weaving-a-carpet"):
+        need(link in prior, f"{link} is not covered")
+    for part in ("mermaid", "## Setup", "## Run", "## Troubleshooting"):
+        need(part in readme, f"README lacks {part}")
+    return "seven-minute plan with backup, five areas with eight questions, six sources"
+
+
+@check("gate 7", "custom detections have both captures")
+def _():
+    rules = set(re.findall(r"sid:(\d+)", text("detections/suricata/naseej.rules"))) - {"9000099"}
+    notices = re.search(r"Notice::Type \+= \{([^}]+)\}", text("detections/zeek/naseej.zeek"))[1]
+    pairs = text("tests/test_detections.py")
+    for d in [*rules, *(n.strip() for n in notices.split(","))]:
+        need(re.search(rf"{d}\b.*\(", pairs), f"{d} has no pair of captures")
+    need(len(rules) >= 4 and notices.count(",") >= 2, "too few detections")
+    missing = [s for s in sim.load_all() if not (PCAPS / f"{s}.pcap").exists() or not pcap.parse(PCAPS / f"{s}.pcap")]
+    need(not missing, f"no capture for {missing}")
+    return f"{len(rules)} Suricata rules and {notices.count(',') + 1} Zeek detections, tested in the suite above"
+
+
+states = [s for s, _ in results]
+print(f"\n{states.count('PASS')} passed, {states.count('FAIL')} failed, {states.count('WAITING_ON_HUMAN')} waiting on a human; "
+      f"{len(inventory()['hosts'])} hosts watched")
+status = "INCOMPLETE" if "FAIL" in states else "WAITING_ON_HUMAN" if "WAITING_ON_HUMAN" in states else "COMPLETE"
+print(f"NASEEJ_STATUS: {status}")
+sys.exit(status == "INCOMPLETE")

@@ -1,0 +1,6 @@
+title: Authorised inventory scan
+kind: benign
+description: The inventory host lists open services on the servers, as it does every night.
+source: inventory
+target: web-01
+command: [nmap, -n, -Pn, -sT, -T4, --top-ports, "100", "{web-01}", "{ssh-01}", "{dns-01}", "{files-01}"]

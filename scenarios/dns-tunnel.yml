@@ -1,0 +1,8 @@
+title: DNS tunnelling
+kind: attack
+technique: T1071.004
+description: The client hides data in 40 long DNS names under one domain.
+source: client-01
+target: dns-01
+command: [python3, /opt/lab/act.py, dns_tunnel, "{dns-01}", "40"]
+expect: { suricata: [], zeek: ["Naseej::DNS_Tunnel"] }

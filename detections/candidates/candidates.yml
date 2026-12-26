@@ -1,0 +1,16 @@
+# Draft rules offered when a fray test finds a gap. Never deployed by Naseej; an analyst decides.
+- closes: { technique: T1190, variation: sql-comments }
+  idea: Accept a SQL comment wherever the rule expects a space.
+  rule: 'alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"NASEEJ DRAFT SQL injection UNION SELECT with comments"; flow:established,to_server; http.uri; content:"union"; nocase; pcre:"/union(?:\s|\/\*.*?\*\/)+(?:all(?:\s|\/\*.*?\*\/)+)?select/i"; classtype:web-application-attack; sid:9000101; rev:1;)'
+- closes: { technique: T1110, variation: agent }
+  idea: Count new SSH connections and ignore the name the client gives itself.
+  rule: 'alert tcp $EXTERNAL_NET any -> $HOME_NET 22 (msg:"NASEEJ DRAFT many new SSH connections from one host"; flow:to_server; flags:S,12; threshold:type both, track by_src, count 10, seconds 60; classtype:attempted-admin; sid:9000102; rev:1;)'
+- closes: { technique: T1071.004, variation: dns-labels }
+  idea: Look at the length of the whole name, not of its first label.
+  rule: 'alert dns $HOME_NET any -> any 53 (msg:"NASEEJ DRAFT many very long DNS names"; dns.query; pcre:"/^[a-z0-9.]{50,}\.[a-z0-9-]+\.[a-z]+$/i"; threshold:type both, track by_src, count 8, seconds 300; classtype:bad-unknown; sid:9000103; rev:1;)'
+- closes: { technique: T1071.004, variation: fewer }
+  idea: Alert after 8 long names instead of 20.
+  rule: 'alert dns $HOME_NET any -> any 53 (msg:"NASEEJ DRAFT many very long DNS names"; dns.query; pcre:"/^[a-z0-9.]{50,}\.[a-z0-9-]+\.[a-z]+$/i"; threshold:type both, track by_src, count 8, seconds 300; classtype:bad-unknown; sid:9000103; rev:1;)'
+- closes: { technique: T1071.001, variation: jitter }
+  idea: Count requests to one internal web server and ignore their rhythm.
+  rule: 'alert http $HOME_NET any -> $HOME_NET any (msg:"NASEEJ DRAFT many requests from one internal host"; flow:established,to_server; http.method; content:"GET"; threshold:type both, track by_src, count 12, seconds 600; classtype:bad-unknown; sid:9000104; rev:1;)'

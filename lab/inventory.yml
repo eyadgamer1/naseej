@@ -1,0 +1,23 @@
+# Hosts Naseej watches, and which techniques each one can meet.
+# "in" techniques hit a service on the host; "out" techniques leave from it after a compromise.
+network: 10.77.0.0/24
+hosts:
+  web-01:    { ip: 10.77.0.20, techniques: [T1046, T1190, T1071.001, T1071.004, T1105, T1048.003] }
+  ssh-01:    { ip: 10.77.0.21, techniques: [T1046, T1110, T1071.001, T1071.004, T1105, T1048.003] }
+  dns-01:    { ip: 10.77.0.22, techniques: [T1046, T1071.001, T1105, T1048.003] }
+  files-01:  { ip: 10.77.0.23, techniques: [T1046, T1021.002, T1071.001, T1071.004, T1105, T1048.003] }
+  client-01: { ip: 10.77.0.30, duty: checks web-01 for updates and copies the nightly backup to files-01, techniques: [T1046, T1071.001, T1071.004, T1105, T1048.003] }
+  inventory: { ip: 10.77.0.5, duty: scans the servers every night to list open services, techniques: [T1046, T1071.001, T1071.004, T1105, T1048.003] }
+# In the lab but not protected, so it has no thread in the cloth.
+others:
+  attacker:  { ip: 10.77.0.10 }
+# engines: the detectors this technique's proof relies on. victim: which side of the capture is the host.
+techniques:
+  T1046:     { name: network scan,         scenario: scan,         victim: dst, engines: [suricata] }
+  T1110:     { name: SSH password guessing, scenario: ssh-guess,   victim: dst, engines: [suricata, zeek] }
+  T1190:     { name: web injection,        scenario: web-inject,   victim: dst, engines: [suricata] }
+  T1071.001: { name: HTTP beaconing,       scenario: beacon,       victim: src, engines: [zeek] }
+  T1071.004: { name: DNS tunnelling,       scenario: dns-tunnel,   victim: src, engines: [zeek] }
+  T1105:     { name: tool download,        scenario: tool-download, victim: src, engines: [suricata] }
+  T1021.002: { name: SMB lateral movement, scenario: smb-lateral,  victim: dst, engines: [suricata, zeek] }
+  T1048.003: { name: cleartext exfiltration, scenario: exfil,      victim: src, engines: [suricata] }

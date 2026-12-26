@@ -1,0 +1,9 @@
+title: SMB lateral movement
+kind: attack
+technique: T1021.002
+description: The client copies an inert .exe to the administrative share of the file server.
+source: client-01
+target: files-01
+command: [python3, /opt/lab/act.py, smb_put, "{files-01}", "ADMIN$", svc-update.exe, "4096"]
+cleanup: [python3, /opt/lab/act.py, smb_del, "{files-01}", "ADMIN$", svc-update.exe]
+expect: { suricata: [9000004], zeek: ["Naseej::Admin_Share"] }

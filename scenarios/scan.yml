@@ -1,0 +1,8 @@
+title: Network scan
+kind: attack
+technique: T1046
+description: The attacker probes 200 common ports on every lab server and the client.
+source: attacker
+target: web-01
+command: [nmap, -n, -Pn, -sS, -T4, --top-ports, "200", "{web-01}", "{ssh-01}", "{dns-01}", "{files-01}", "{client-01}"]
+expect: { suricata: [9000006], zeek: [] }

@@ -1,0 +1,6 @@
+title: Admin login with typos
+kind: benign
+description: An administrator mistypes a password three times, then logs in.
+source: client-01
+target: ssh-01
+command: [python3, /opt/lab/act.py, ssh_typos, "{ssh-01}"]
