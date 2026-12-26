@@ -3,9 +3,10 @@ import { type ClothData, del, get, type Job, post, type Preview, type Scope, typ
 import { Cloth } from "../cloth/Cloth.tsx";
 import { useStore } from "../store.tsx";
 import { day, list, plural } from "../words.ts";
+import { RuleTabs } from "./RulesPlace.tsx";
 
 type Rule = { sid: number; name: string; attack: number; benign: number; live: number };
-type Tuning = { manual: string | null; rules: Rule[]; suppressions: Suppression[]; test_set: { title: string; kind: string }[] };
+type Tuning = { preparing?: boolean; manual: string | null; rules: Rule[]; suppressions: Suppression[]; test_set: { title: string; kind: string }[] };
 
 export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: string }) {
   const { version, jobs, start, say } = useStore();
@@ -20,7 +21,14 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
   const [done, setDone] = useState<Job | null>(null);
   const [who, setWho] = useState({ owner: "", reason: "", days: "30" });
   const [undo, setUndo] = useState<Suppression | null>(null);
-  useEffect(() => { get<Tuning>("/tuning").then((v) => { setT(v); setError(""); }, (e) => setError(e.message)); }, [version]);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { get<Tuning>("/tuning").then((v) => { setT(v); setError(""); }, (e) => setError(e.message)); }, [version, tick]);
+  const preparing = !!t?.preparing;
+  useEffect(() => {
+    if (!preparing) return;
+    const every = setInterval(() => setTick((n) => n + 1), 3000);
+    return () => clearInterval(every);
+  }, [preparing]);
   useEffect(() => {
     if (!job) return;
     const j = jobs.find((x) => x.id === job);
@@ -53,18 +61,21 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
     try { const r = await del<{ manual: string | null }>(`/suppressions/${s.id}`); setUndo(null); say(r.manual ?? "Undone. Run the tests again to get the protection back."); } catch (e) { say((e as Error).message, true); }
   };
 
-  if (error) return <main><p role="alert">{error}</p></main>;
-  if (!t) return <main><p>Reading the rules.</p></main>;
-  const active = t.suppressions.filter((s) => s.active);
+  if (error) return <main id="main"><RuleTabs at="tuning" /><p role="alert">{error}</p></main>;
+  if (!t) return <main id="main"><RuleTabs at="tuning" /><p>Reading the rules.</p></main>;
+  const active = (t.suppressions ?? []).filter((s) => s.active);
   return (
-    <main className="tuning-place">
+    <main id="main" className="tuning-place">
+      <RuleTabs at="tuning" />
       <section className="edit">
         <p className="intro">Mute a noisy rule safely: see first which attacks you would miss.</p>
         <h1>Mute a rule</h1>
         {data.replay && <p>This is a replay, so nothing can be changed here.{p && ` The recorded preview was to ${p.words}.`}</p>}
+        <div role="status">{preparing && <p>Preparing: replaying the test set with the current rules. This takes about a minute.</p>}</div>
+        {preparing && <progress aria-label="Preparing the rules" />}
         {!data.replay && <>
         <label htmlFor="rule">Rule</label>
-        <select id="rule" value={sid ?? ""} onChange={(e) => { setSid(Number(e.target.value) || null); reset(); }}>
+        <select id="rule" disabled={preparing} value={sid ?? ""} onChange={(e) => { setSid(Number(e.target.value) || null); reset(); }}>
           <option value="">Choose a rule</option>
           {t.rules.map((r) => <option key={r.sid} value={r.sid}>{r.name} ({r.sid})</option>)}
         </select>
@@ -108,7 +119,7 @@ export function TuningPlace({ data, recorded }: { data: ClothData; recorded?: st
           {!data.replay && <button className="plain" onClick={() => end(s)}>End it now</button>}</li>)}</ul> : <p>Naseej has no muted rule.</p>}
         {t.manual && <p className="loss">{t.manual} Naseej cannot see whether this was done.</p>}
       </section>
-      {!p && <RuleActivity rules={t.rules} />}
+      {!p && !preparing && <RuleActivity rules={t.rules} />}
       {p && <section className="swatchcloth" aria-label="What the change does to the cloth"><div><Cloth data={recent} rowH={12} loosen={loosen} compact /></div>
         <p className="quiet">{p ? `The loose places are what this change would cost.${data?.replay ? "" : " Cancel weaves them back."}` : "The newest three hours. Check a change to see where the cloth would loosen."}</p></section>}
     </main>);

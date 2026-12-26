@@ -12,7 +12,7 @@ export function Finder({ data, go, onClose }: { data: ClothData; go: (h: string)
   const [at, setAt] = useState(0);
   useEffect(() => { box.current?.showModal(); }, []);
   const items = useMemo<Item[]>(() => [
-    ...[["Status", "/"], ["Cloth", "/cloth"], ["Alerts", "/threads"], ["Tuning", "/tuning"], ["Attack Lab", "/lab"]].map(([t, h]) => ({ text: `Go to ${t}`, hint: "Page", run: () => go(h) })),
+    ...[["Dashboard", "/"], ["Cloth", "/cloth"], ["Validate", "/validate"], ["Alerts", "/threads"], ["Rules", "/rules"], ["Tuning", "/tuning"], ["Attack Lab", "/lab"], ["Presentation Mode", "/present"]].map(([t, h]) => ({ text: `Go to ${t}`, hint: "Page", run: () => go(h) })),
     ...data.hosts.map((h) => ({ text: h.name, hint: `Device, ${h.ip}`, run: () => go(`/cloth/host/${h.name}`) })),
     ...data.knots.filter((k) => !k.canary).map((k) => ({ text: k.title, hint: `Alert, ${clock(k.end)}, from ${k.actor_name}`, run: () => go(`/threads/${k.id}`) })),
     ...data.cells.map((c) => ({ text: `${c.name} on ${c.host}`, hint: "Check", run: () => go(`/at/${c.host}/${c.technique}`) })),

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, ArrowRight, Check, CircleDashed, CircleHelp, Clock3, Database, FileBox, Globe, Grid2x2,
-  Laptop, Network, Play, RadioTower, Server, ShieldAlert, SquareTerminal, Table2, Unplug, X } from "lucide-react";
+  Laptop, Network, RadioTower, Server, ShieldAlert, SquareTerminal, Table2, Unplug, X } from "lucide-react";
 import type { Cell, ClothData, Job, State } from "../api.ts";
+import { DemoBar } from "../DemoBar.tsx";
 import { useStore } from "../store.tsx";
 import { Weave } from "../Weave.tsx";
 import { ago, ATTACK, headline, inText, MEANS, span, STATE_WORD } from "../words.ts";
@@ -43,8 +44,6 @@ function Coverage({ data, go, test }: { data: ClothData; go: (h: string) => void
         </h1>
         <div className="actions">
           <NextStep data={data} jobs={jobs} test={test} go={go} />
-          {!data.down.length && (data.replay || protectedCount < total) &&
-            <button className="plain" onClick={() => go("/lab")}><Play />Open Attack Lab</button>}
         </div>
       </div>
     </section>
@@ -84,8 +83,11 @@ export function StatusPlace({ data, path, go }: { data: ClothData; path: string[
   const current = hosts.find((h) => h.name === device) ?? hosts[0];
 
   return (
-    <main className="status-place">
-      <div inert={!!picked}><Coverage data={data} go={go} test={test} /></div>
+    <main id="main" className="status-place">
+      <div inert={!!picked}>
+        <Coverage data={data} go={go} test={test} />
+        <DemoBar data={data} go={go} onReset={() => { setFilter(null); setDevice(""); }} />
+      </div>
       <section inert={!!picked} className="board glass" aria-label="Device coverage">
         <div className="board-head">
           <h2>Device matrix</h2>
@@ -153,12 +155,14 @@ function NextStep({ data, jobs, test, go }: { data: ClothData; jobs: Job[]; test
   const c = URGENT.map((s) => data.cells.find((x) => x.state === s)).find(Boolean);
   const { live } = useStore();
   const [pending, setPending] = useState(false);
-  const action = !data.replay && !data.down.length ? c : undefined;
-  const text = data.replay ? "See the alerts" : data.down.length ? "Check the sensors"
-    : action ? `Test ${inText(ATTACK[action.technique]?.name ?? action.name)} on ${action.host}` : "Run a practice attack";
+  const weak = data.down.length ? undefined : c;
+  const action = data.replay ? undefined : weak;
+  const what = weak && `${inText(ATTACK[weak.technique]?.name ?? weak.name)} on ${weak.host}`;
+  const text = data.replay ? (what ? `Look at ${what}` : "See the checks over time") : data.down.length ? "Check the sensors"
+    : action ? `Test ${what}` : "Run a practice attack";
   const busy = action && (pending || jobs.some((j) => j.state === "running" && j.kind === "canary"));
   const run = async () => {
-    if (!action) return go(data.replay ? "/threads" : "/lab");
+    if (!action) return go(!data.replay ? "/lab" : weak ? `/at/${weak.host}/${weak.technique}` : "/cloth");
     setPending(true);
     try { await test(action); } finally { setPending(false); }
   };

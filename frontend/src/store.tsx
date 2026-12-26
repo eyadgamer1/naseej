@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { type ClothData, get, type Job, post } from "./api.ts";
+import { type ClothData, get, getHealth, type HealthReport, type Job, type Mode, post, PREFIX, readFrom } from "./api.ts";
 
 type Store = {
   data: ClothData | null; error: string | null; jobs: Job[]; version: number; live: boolean; now?: number;
   hours: number; setHours: (h: number) => void;
   start: (path: string, body: unknown) => Promise<Job | null>; say: (text: string, bad?: boolean) => void;
   note: { text: string; bad: boolean } | null; setNow: (t: number | undefined) => void;
+  mode: Mode; setMode: (m: Mode) => void; health: HealthReport | null;
+  why: string | null; openWhy: (eventId: string) => void; closeWhy: () => void; presenting: boolean;
 };
 const Ctx = createContext<Store>(null!);
 export const useStore = () => useContext(Ctx);
@@ -20,6 +22,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState<number | undefined>();
   const [hours, setHours] = useState(3);
   const timer = useRef(0);
+  const current = useRef<Mode>("live");
+  const [mode, showMode] = useState<Mode>("live");
+  const [health, setHealth] = useState<HealthReport | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  const [hash] = useHash();
+  const presenting = hash.split("/")[1] === "present";
+  const submitting = useRef(new Set<string>());
+
+  const openWhy = useCallback((eventId: string) => setWhy(eventId), []);
+  const closeWhy = useCallback(() => setWhy(null), []);
+  const setMode = useCallback((m: Mode) => {
+    if (m === current.current) return;
+    current.current = m;
+    readFrom(m); // before any effect asks for data again
+    submitting.current.clear();
+    showMode(m); setData(null); setJobs([]); setNow(undefined); setHours(3); setError(null); setWhy(null); setLive(true); setVersion(0); setNote(null);
+  }, []);
 
   const say = useCallback((text: string, bad = false) => {
     setNote({ text, bad });
@@ -34,10 +53,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     load();
     const every = setInterval(load, 20000); // proof ages even when nothing happens
     return () => { stop = true; clearInterval(every); };
-  }, [version, now, hours]);
+  }, [version, now, hours, mode]);
+
+  const checked = useRef(0);
+  const checkHealth = useCallback(() => {
+    checked.current = Date.now();
+    getHealth().then(setHealth, () => setHealth(null)); // no answer is "Checking", never an old "connected"
+  }, []);
+  useEffect(() => { checkHealth(); const every = setInterval(checkHealth, 15000); return () => clearInterval(every); }, [checkHealth]);
+  useEffect(() => { if (Date.now() - checked.current > 5000) checkHealth(); }, [version, checkHealth]);
 
   useEffect(() => {
-    const s = new EventSource("/api/stream");
+    const s = new EventSource(`${PREFIX[mode]}/stream`);
     s.onmessage = (m) => {
       const d = JSON.parse(m.data);
       setLive(true);
@@ -46,11 +73,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
     s.onerror = () => setLive(false);
     return () => s.close();
-  }, []);
+  }, [mode]);
 
   // The acknowledgement may arrive before the event stream catches up.
   // Block repeat clicks (including Finder actions) across that interval.
-  const submitting = useRef(new Set<string>());
   const start = useCallback(async (path: string, body: unknown) => {
     const kind = path.slice(1);
     if (data?.replay || !live) {
@@ -74,7 +100,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [say, jobs, live, data?.replay]);
 
-  return <Ctx.Provider value={{ data, error, jobs, version, live, start, say, note, now, setNow, hours, setHours }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ data, error, jobs, version, live, start, say, note, now, setNow, hours, setHours, mode, setMode, health, why, openWhy, closeWhy, presenting }}>{children}</Ctx.Provider>;
 }
 
 export function useHash(): [string, (h: string) => void] {

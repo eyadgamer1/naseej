@@ -76,6 +76,8 @@ def _thread(alerts, opener, by_uid, by_cid, by_pair, labels, gaps) -> dict:
         "id": hashlib.sha256(f"{actor}|{first.id}".encode()).hexdigest()[:12], "source": first.source, "actor": actor,
         "actor_name": host_name(actor) or "the sensor itself", "targets": targets, "target_names": [host_name(t) for t in targets],
         "start": start, "end": end, "title": worst.name, "severity": worst.severity, "canary": canary,
+        "engines": sorted({a.engine for a in alerts}),
+        "rules": sorted({f"{a.name} {a.sid or ''}".strip() for a in alerts}),
         "alerts": [a.id for a in alerts], "records": [z.id for z in zeek],
         "for": _for(alerts, zeek, actor, targets), "against": _against(alerts, zeek, actor, canary),
         "missing": _missing(alerts, zeek, start, end, gaps)}

@@ -243,7 +243,7 @@ def _():
     seen = []
     for _ in range(2):
         log = open(DATA / "acceptance-up.log", "ab")
-        p = subprocess.Popen([sys.executable, "-m", "naseej.cli", "up"], cwd=ROOT, stdout=log, stderr=log,
+        p = subprocess.Popen([sys.executable, "-m", "naseej.cli", "up", "--no-open"], cwd=ROOT, stdout=log, stderr=log,
                              stdin=subprocess.DEVNULL)
         try:
             end = time.time() + 180

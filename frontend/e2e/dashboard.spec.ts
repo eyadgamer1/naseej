@@ -40,6 +40,7 @@ test("replay has searchable scenarios, no write actions and a working rule list"
   await page.getByRole("button", { name: /Normal traffic/ }).click();
   await expect(items).toHaveCount(4);
   await expect(page.locator("button.run")).toHaveCount(0);
+  await page.getByRole("link", { name: "Rules" }).first().click();
   await page.getByRole("link", { name: "Tuning" }).click();
   await expect(page.locator(".rule-activity tbody tr").first()).toBeVisible();
   await page.getByRole("searchbox", { name: "Search rules" }).fill("no-match-123");

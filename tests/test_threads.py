@@ -148,3 +148,8 @@ def test_traffic_of_another_test_is_no_evidence_in_this_thread():
     [t] = build([alert, beacon, leak, ftp], [sent("canary-b", 1, 80), sent("canary-x", 2, 21)])
     assert t["canary"] == "canary-b" and t["records"] == [beacon.id]
     assert "sent out" not in texts(t["for"])
+
+
+def test_a_group_names_its_sensors_and_rules_for_the_filters():
+    [t] = build([ev(name="Scan", sid=7), ev(name="Scan", sid=7), ev(engine="zeek", name="Naseej::Beaconing", sid=None)])
+    assert t["engines"] == ["suricata", "zeek"] and t["rules"] == ["Naseej::Beaconing", "Scan 7"]

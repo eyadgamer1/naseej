@@ -1,0 +1,27 @@
+/* Rules and tuning */
+.rule-tabs { gap: 20px; border-bottom: 1px solid var(--rule); }
+.rule-tabs a { height: 44px; }
+.tuning-place > .rule-tabs { grid-column: 1 / -1; }
+.tuning-place > .rule-tabs { order: -1; }
+.rules-place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; overflow-wrap: anywhere; }
+.rules-place .rule-tabs { order: -1; }
+.rules-place section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rule-difference { padding: 16px 20px; }
+.rule-difference dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px 24px; }
+.rule-difference dt { font-weight: 560; }
+.rule-difference dd { color: var(--ink-2); }
+.rule-filters { display: flex; flex-wrap: wrap; gap: 12px; }
+.rule-filters label { flex: 1 1 220px; max-width: 420px; }
+.rule-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rule-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px 20px; min-width: 0; }
+.rule-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .85rem; }
+.rule-facts dt { color: var(--ink-2); font-size: .75rem; }
+.rule-silent, .rule-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
+.rule-open { border-top: 1px solid var(--rule); padding-top: 12px; }
+.rule-open > * { max-width: 100%; }
+
+/* Cloth */
+.cloth-place .legend { background: var(--glass); border: 1px solid var(--rule); box-shadow: inset 0 1px var(--edge), 0 14px 42px var(--shadow); }
+/* No backdrop-filter here: it would trap the fixed phone sheet. */
+.cloth-place .slit > .thread, .cloth-place .sheet > .thread { padding: 16px; background: var(--glass); border: 1px solid var(--rule); border-radius: 20px; }
+.cloth-place .heddles.narrow ~ .weave .slit { top: -78px; }

@@ -8,9 +8,10 @@ import socket
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
-from . import sim
+from . import sim, startup
 from .config import DATA, ROOT, Settings, read_env
 from .db import DB
 from .engine import Engine, docker, rules_path
@@ -53,6 +54,9 @@ def make_service(settings: Settings, database: Path | None = None):
     from .service import Service
     from .sources import DevSource
     db = DB(database or DATA / f"{settings.source}.db")
+    if settings.es_ca and not Path(settings.es_ca).exists():
+        print(f"The certificate file {settings.es_ca} is missing, so Security Onion will show as disconnected.")
+        settings = replace(settings, es_ca="")  # the certificate is still verified, with the system's authorities
     engine = Engine(threshold="\n".join(s["line"] for s in db.all("suppression") if s["active"]),
                     on_demand=settings.source == "security-onion")
     if settings.source == "security-onion":
@@ -63,34 +67,78 @@ def make_service(settings: Settings, database: Path | None = None):
     return Service(settings, db, source, engine, Lab())
 
 
-def serve(app) -> None:
+def url() -> str:
+    return f"http://127.0.0.1:{PORT}"
+
+
+def browse(args) -> bool:
+    return not (args.no_open or os.environ.get("NASEEJ_NO_OPEN") == "1")
+
+
+def serve(app, open_page: bool = False) -> None:
     import uvicorn
     if answers():
         sys.exit(f"Another program, probably Naseej, is already using port {PORT}. Stop it first: uv run naseej down")
     pid = DATA / "naseej.pid"
     pid.parent.mkdir(parents=True, exist_ok=True)
     pid.write_text(str(os.getpid()))
-    print(f"Naseej is at http://127.0.0.1:{PORT}  (Ctrl+C stops it)")
+    print(f"Naseej is at {url()}  (Ctrl+C stops it)")
+    if open_page:
+        startup.open_when_ready(url())
     try:
         uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
     finally:
         pid.unlink(missing_ok=True)
 
 
+def already_running(args) -> None:
+    """The port is taken: say by whom, and leave."""
+    found = startup.running(url())
+    if found and startup.here(found):
+        print(f"Naseej is already running at {url()}")
+        if browse(args):
+            startup.open_browser(url())
+        sys.exit(0)
+    if found:
+        sys.exit(f"Naseej from another folder is using port {PORT}: {found['folder']}\n"
+                 f'Stop it first: uv run --directory "{found["folder"]}" naseej down')
+    sys.exit(f"An older Naseej or another program is using port {PORT}.\n"
+             "Stop it first: run `uv run naseej down` in the folder where you started it, "
+             f"or find the program with `netstat -ano | findstr :{PORT}`.")
+
+
 def up(args) -> None:
-    from .api import create_app
+    if answers():
+        already_running(args)
     if args.demo_times:
         os.environ["NASEEJ_DEMO"] = "1"
     ensure_env()
-    ensure_rules()
+    try:
+        ensure_rules()
+    except Exception as e:  # offline or a bad download: the dashboard still starts
+        print(f"The Suricata rules could not be downloaded: {e}. Run `naseej up` again when you are online.")
+    startup.ensure_build()
+    from .api import create_app  # after the build: the app serves the folder it finds
     settings = Settings.load()
-    if settings.source == "dev-pipeline":
-        compose("up", "-d", "--build", "--quiet-pull")
+    dev = settings.source == "dev-pipeline"
+    ready = dev
+    if dev:
+        try:
+            compose("up", "-d", "--build", "--quiet-pull")
+        except (OSError, subprocess.CalledProcessError) as e:
+            ready = False
+            print(f"The lab could not start: {e}. Start Docker Desktop, then run `naseej up` again.")
     service = make_service(settings)
-    if settings.source == "dev-pipeline":  # with Security Onion they start when a fray test or preview needs them
+    if dev:  # with Security Onion they start when a fray test or preview needs them
+        service.engine.work.mkdir(parents=True, exist_ok=True)
+    if ready:
         print("Starting the engines (about 40 seconds the first time)")
-        service.engine.start()
-    serve(create_app(service))
+        try:
+            service.engine.start()
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
+            print(f"The engines could not start: {e}")
+    startup.print_checks(service)
+    serve(create_app(service), browse(args))
 
 
 def answers() -> bool:
@@ -101,10 +149,24 @@ def answers() -> bool:
 
 def down(_) -> None:
     pid = DATA / "naseej.pid"
-    if pid.exists():
-        if answers():  # otherwise the file is left from a crash, and its number may belong to another program by now
+    number = pid.read_text().strip() if pid.exists() else None
+    if answers():
+        # A number left from a crash may belong to another program by now, so only the server itself can confirm it.
+        found = startup.running(url())
+        if found is None:
+            print(f"Something answers on port {PORT} but does not say it is this Naseej, so it was not stopped. "
+                  f"If it is Naseej, press Ctrl+C in its window, or find it with `netstat -ano | findstr :{PORT}`.")
+        elif not startup.here(found):
+            sys.exit(f"Naseej on port {PORT} belongs to another folder, so nothing was stopped: {found['folder']}\n"
+                     f'To stop it: uv run --directory "{found["folder"]}" naseej down')
+        elif number is None or str(found.get("pid")) != number:
+            sys.exit(f"Naseej is running as process {found.get('pid')}, but data/naseej.pid does not match, so nothing "
+                     "was stopped. Press Ctrl+C in its window.")
+        else:
             with contextlib.suppress(OSError, ValueError):
-                os.kill(int(pid.read_text()), signal.SIGTERM)
+                os.kill(int(number), signal.SIGTERM)
+            pid.unlink(missing_ok=True)
+    else:
         pid.unlink(missing_ok=True)
     for name in ("naseej", "naseej-preview", "naseej-draft"):
         for engine in ("suricata", "zeek"):
@@ -114,11 +176,11 @@ def down(_) -> None:
     print("Stopped. Your data is still in", DATA)
 
 
-def demo(_) -> None:
+def demo(args) -> None:
     from .api import create_app
     from .replay import load
     service, recording = load()
-    serve(create_app(service, monitor=False, replay=recording))
+    serve(create_app(service, monitor=False, replay=recording), browse(args))
 
 
 def checks(settings: Settings) -> list[tuple[str, bool, str]]:
@@ -128,8 +190,7 @@ def checks(settings: Settings) -> list[tuple[str, bool, str]]:
     out.append(("Docker is running", engine_up, "Start Docker Desktop and wait until it says it is running."))
     out.append(("Lab password exists", "LAB_PASSWORD" in read_env(), "Run `naseej up`, which creates .env."))
     out.append(("Suricata rules are present", rules_path().exists(), "Run `naseej up`, which downloads them."))
-    out.append(("Interface is built", (ROOT / "frontend/dist/index.html").exists(),
-                "Run `npm ci` and `npm run build` in frontend."))
+    out.append(("Interface is built and up to date", startup.build_state()["fresh"], "Run `naseej up`, which builds it."))
     if engine_up:
         for e in ("suricata", "zeek"):
             out.append((f"Shadow {e.title()} is running", Engine().running(e), "Run `naseej up`."))
@@ -188,10 +249,13 @@ def main() -> None:
     sub = p.add_subparsers(required=True)
     c = sub.add_parser("up", help="start the lab, the engines and the interface")
     c.add_argument("--demo-times", action="store_true", help="short time limits for a live demo, shown on screen")
+    c.add_argument("--no-open", action="store_true", help="do not open the browser")
     c.set_defaults(run=up)
     sub.add_parser("down", help="stop everything").set_defaults(run=down)
     sub.add_parser("doctor", help="check what is missing").set_defaults(run=doctor)
-    sub.add_parser("demo", help="replay recorded runs; needs no lab").set_defaults(run=demo)
+    d = sub.add_parser("demo", help="replay recorded runs; needs no lab")
+    d.add_argument("--no-open", action="store_true", help="do not open the browser")
+    d.set_defaults(run=demo)
     s = sub.add_parser("sim", help="attack and benign scenarios").add_subparsers(required=True)
     s.add_parser("list").set_defaults(run=sim_list)
     r = s.add_parser("run")

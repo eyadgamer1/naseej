@@ -83,6 +83,10 @@ class Service:
     # --- monitoring -------------------------------------------------------------------------------------------------
 
     def start(self) -> None:
+        for job in self.db.all("job"):
+            if job["state"] == "running" and job.get("stages"):
+                canary.fail(job["stages"], "Naseej restarted while this was running.")
+                self.db.put("job", job["id"], job)
         self.db.fail_orphans()
         self.health = Health(self.db, limit=self.settings.heartbeat_every * 2.5 + 15)
         self._apply()
@@ -158,13 +162,18 @@ class Service:
 
     # --- jobs -------------------------------------------------------------------------------------------------------
 
-    def submit(self, kind: str, title: str, work: Callable[[Callable[[str], None]], dict]) -> dict:
+    def submit(self, kind: str, title: str, work: Callable[[Callable[..., None]], dict],
+               stages: list[dict] | None = None) -> dict:
         job = {"id": uuid.uuid4().hex[:12], "kind": kind, "title": title, "state": "running", "steps": [],
                "result": None, "error": None, "started": time.time(), "ended": None}
+        if stages:
+            job["stages"] = stages
         self.db.put("job", job["id"], job)
 
-        def step(text: str) -> None:
-            job["steps"].append({"text": text, "ts": time.time()})
+        def step(text: str | None = None, **keys) -> None:
+            if text:
+                job["steps"].append({"text": text, "ts": time.time()})
+            job.update(keys)
             self.db.put("job", job["id"], job)
 
         def body() -> None:
@@ -173,6 +182,8 @@ class Service:
             except Exception as e:
                 log.exception("job %s failed", kind)
                 job["error"], job["state"] = str(e) or type(e).__name__, "failed"
+                if stages:
+                    canary.fail(stages, f"The test stopped: {job['error']}")
             job["ended"] = time.time()
             self.db.put("job", job["id"], job)
 
@@ -187,8 +198,9 @@ class Service:
         if cell.state == "down":
             raise Refused(f"{cell.reason} Bring the sensor back first, then test again.")
         name = self.inv["techniques"][technique]["name"]
+        stages = canary.new_stages()
         return self.submit("canary", f"Testing {name} on {host}", lambda step: canary.run(
-            host, technique, self.source, self.db, self.settings, step=step))
+            host, technique, self.source, self.db, self.settings, step=step, stages=stages), stages)
 
     def simulate(self, scenario_id: str) -> dict:
         s = sim.load_all().get(scenario_id)
@@ -331,6 +343,28 @@ class Service:
         self.submit("retest", f"Retesting: {s['words']}", work)
 
     # --- views ------------------------------------------------------------------------------------------------------
+
+    def validations(self, limit: int) -> list[dict]:
+        """Every test packet run in the ledger with its outcome, newest first."""
+        ledger = self.db.ledger()
+        ended = {e["data"]["run"]: e for e in ledger if e["kind"] in ("canary_seen", "canary_missed", "canary_error")}
+        running = {j.get("run") for j in self.db.all("job") if j["state"] == "running"}
+        out = []
+        for sent in [e for e in reversed(ledger) if e["kind"] == "canary_sent"][:max(0, limit)]:
+            run, technique = sent["data"]["run"], sent["technique"]
+            end = ended.get(run)
+            data = end["data"] if end else {}
+            result = end["kind"].removeprefix("canary_") if end else "running" if run in running else "error"
+            out.append({
+                "run": run, "host": sent["host"], "technique": technique,
+                "name": self.inv["techniques"].get(technique, {}).get("name", technique), "sent": sent["ts"],
+                "result": result, "latency": data.get("latency"), "engines": data.get("engines", []),
+                "events": data.get("events", []),
+                "error": data.get("error") if end else None if result == "running" else
+                "Naseej stopped before the result was known.",
+                # entries written before the source was kept with them came from the source this database belongs to
+                "source": data.get("source") or sent["data"].get("source") or self.source.label})
+        return out
 
     def _cell(self, ledger: list[dict], host: str, technique: str, t: float):
         return state_at(ledger, host, technique, t, self.inv["techniques"][technique]["engines"],

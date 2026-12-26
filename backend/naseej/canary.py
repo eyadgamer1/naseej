@@ -2,6 +2,7 @@
 import random
 import re
 import secrets
+import subprocess
 import time
 
 from . import pcap, sim
@@ -50,6 +51,34 @@ def is_expected(e: Event, want: sim.Expect) -> bool:
     return e.kind == "alert" and (e.sid in want.suricata if e.engine == "suricata" else e.name in want.zeek)
 
 
+STAGES = {"preparing": "Preparing test", "sent": "Test event sent", "processing": "Sensor processing",
+          "received": "Alert received", "confirmed": "Detection confirmed"}
+
+
+def new_stages() -> list[dict]:
+    return [{"key": k, "label": v, "state": "waiting", "ts": None, "detail": None} for k, v in STAGES.items()]
+
+
+def mark(stages: list[dict], key: str, state: str, detail: str | None = None, ts: float | None = None) -> None:
+    finished = state in ("done", "failed")
+    next(s for s in stages if s["key"] == key).update(state=state, detail=detail,
+                                                      ts=(ts or time.time()) if finished else None)
+
+
+def fail(stages: list[dict], why: str, key: str | None = None) -> None:
+    """One stage did not happen: say why, and skip the rest. A failure already recorded stays as it is."""
+    if any(s["state"] == "failed" for s in stages):
+        return
+    left = [s for s in stages if s["state"] != "done"]
+    if not left:
+        return
+    key = key or next((s["key"] for s in left if s["state"] == "running"), left[0]["key"])
+    mark(stages, key, "failed", why)
+    for s in left:
+        if s["key"] != key:
+            mark(stages, s["key"], "skipped")
+
+
 def build(host: str, technique: str, live: bool) -> tuple[list[pcap.Flow], dict]:
     inv = inventory()
     if technique not in inv["hosts"].get(host, {}).get("techniques", []):
@@ -77,43 +106,116 @@ def build(host: str, technique: str, live: bool) -> tuple[list[pcap.Flow], dict]
 
 
 def run(host: str, technique: str, source, db: DB, settings: Settings, poll: float = 1.0,
-        step=lambda _: None) -> dict:
+        step=lambda *_, **__: None, stages: list[dict] | None = None) -> dict:
+    """`step(text)` adds a line to the job, `step()` saves it; `stages` is filled in as each fact is observed."""
+    stages = new_stages() if stages is None else stages
+
+    def stage(key: str, state: str, detail: str | None = None, ts: float | None = None) -> None:
+        mark(stages, key, state, detail, ts)
+        step()
+
+    def reached(key: str) -> bool:
+        return any(s["key"] == key and s["state"] == "done" for s in stages)
+
+    def failed(key: str, why: str) -> None:
+        fail(stages, why, key)
+        step()
+
+    stage("preparing", "running")
     want = expected(technique)
     flows, sent = build(host, technique, live=source.label == "security-onion")
     result = {"run": sent["run"], "host": host, "technique": technique, "seen": False, "error": None,
               "source": source.label}
-    db.log("canary_sent", ts=max(sent["start"], time.time()), host=host, technique=technique, data=sent)
+    step(run=sent["run"])  # before the ledger entry, so the list of validations never sees it without its job
+    db.log("canary_sent", ts=max(sent["start"], time.time()), host=host, technique=technique,
+           data=sent | {"source": source.label})
+    stage("preparing", "done", f"Test connections ready: {len(flows)}, between {sent['client']} and {sent['server']}.")
 
     def finish(kind: str, **data) -> dict:
         db.log(kind, host=host, technique=technique, data={"run": sent["run"], "source": source.label} | data)
         return result | data
 
     step("Replaying a known attack onto the lab wire")
+    stage("sent", "running")
     try:
         source.wire(flows, sent["run"])
-    except (RuntimeError, OSError, ValueError) as e:
-        return finish("canary_error", error=str(e))
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:
+        why = "The lab did not answer in time." if isinstance(e, subprocess.TimeoutExpired) else str(e)
+        failed("sent", why or type(e).__name__)
+        return finish("canary_error", error=why or type(e).__name__)
+    stage("sent", "done", "The test traffic was sent.")
+    stage("processing", "running")
     step("Waiting for the alert to arrive")
     labels = Labels([{"kind": "canary_sent", "data": sent}], settings.clock_tolerance)
+    first_seen: dict[str, float] = {}
+
+    def arrived(e: Event) -> float:
+        return first_seen.setdefault(e.id, e.ingested or time.time())
+
+    def after(e: Event) -> str:
+        return f"{max(0.0, arrived(e) - sent['start']):.1f} seconds after the test traffic started"
+
+    def handled(e: Event, note: str = "") -> None:
+        name = e.engine.title()
+        text = (f"The alert itself shows it: {name} handled the test traffic, {after(e)}." if e.kind == "alert"
+                else f"{name} recorded the test traffic ({e.dataset}), {after(e)}.")
+        stage("processing", "done", text + note, arrived(e))
+
+    def received(e: Event) -> None:
+        rule = f" (rule {e.sid})" if e.sid else ""
+        stage("received", "done", f"{e.engine.title()} raised {e.name or 'an alert'}{rule}, {after(e)}.", arrived(e))
+        stage("confirmed", "running")
+
+    need = {k for k in ("suricata", "zeek") if getattr(want, k)}
     deadline = time.time() + settings.canary_timeout
-    hits: list[Event] = []
     while True:
+        if not reached("processing"):
+            mine = [e for e in db.events(since=sent["start"] - settings.clock_tolerance, host=sent["client"])
+                    if labels.matches(sent, e)]
+            if mine:
+                handled(min(mine, key=lambda e: (arrived(e), e.kind == "alert")))
         recent = db.events(since=sent["start"] - SKEW_LIMIT, kind="alert")
         hits = [e for e in recent if is_expected(e, want) and labels.matches(sent, e)]
-        both = {e.engine for e in hits} == {k for k in ("suricata", "zeek") if getattr(want, k)}
-        if both or time.time() > deadline:
+        if hits and not reached("received"):
+            first = min(hits, key=arrived)
+            if not reached("processing"):
+                handled(first)
+            received(first)
+        engines = {e.engine for e in hits}
+        if engines == need or time.time() > deadline:
             break
         time.sleep(poll)
+    within = f"within {settings.canary_timeout:g} seconds"
     if not hits:
         skewed = [e for e in recent if e.sport and is_expected(e, want) and labels.matches(sent, e, SKEW_LIMIT)]
         if skewed:
             off = skewed[0].ts - sent["start"]
-            return finish("canary_error", error=f"The alert arrived, but the sensor clock is off by {off:.0f} seconds.")
+            error = f"The alert arrived, but the sensor clock is off by {off:.0f} seconds."
+            if not reached("processing"):
+                handled(skewed[0])
+            received(skewed[0])
+            failed("confirmed", error)
+            return finish("canary_error", error=error)
+        if not reached("processing"):
+            late = [e for e in db.events(since=sent["start"] - SKEW_LIMIT, host=sent["client"])
+                    if e.sport and labels.matches(sent, e, SKEW_LIMIT)]
+            if late:
+                handled(late[0], f" The sensor clock is off by {late[0].ts - sent['start']:.0f} seconds.")
+        if reached("processing"):
+            failed("received", f"The sensor saw the traffic, but no alert came {within}.")
+        else:
+            failed("processing", "No sensor record of our test event arrived. Security Onion may be slow or a sensor "
+                                 "may be off.")
         return finish("canary_missed")
     result["seen"] = True
-    arrived = min(e.ingested or time.time() for e in hits)
-    return finish("canary_seen", sids=sorted({e.sid for e in hits if e.sid}), engines=sorted({e.engine for e in hits}),
-                  events=[e.id for e in hits][:20], latency=round(max(0.0, arrived - sent["end"]), 2))
+    out = finish("canary_seen", sids=sorted({e.sid for e in hits if e.sid}), engines=sorted(engines),
+                 events=[e.id for e in hits][:20],
+                 latency=round(max(0.0, min(map(arrived, hits)) - sent["end"]), 2))
+    names = " and ".join(sorted(k.title() for k in engines))
+    silent = " and ".join(sorted(k.title() for k in need - engines))
+    stage("confirmed", "done", f"Recorded as seen. {names} reported it."
+          + (f" {silent} did not report it {within}." if silent else ""))
+    return out
 
 
 def heartbeat_flow(t: float) -> pcap.Flow:

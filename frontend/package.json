@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test --experimental-strip-types src/cloth/paint.test.ts src/words.test.ts",
+    "test": "node --test --experimental-strip-types src/cloth/paint.test.ts src/words.test.ts src/marks.test.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

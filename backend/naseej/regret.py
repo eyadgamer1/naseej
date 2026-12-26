@@ -2,6 +2,7 @@
 import ipaddress
 import json
 import re
+import threading
 from collections import Counter
 from functools import cached_property
 from pathlib import Path
@@ -14,6 +15,9 @@ from . import fray, pcap, sim
 from .config import DATA, PCAPS, ROOT, host_ip, host_name
 from .engine import Engine, ruleset_hash, rules_path
 from .model import Event
+
+
+_REPLAYING = threading.Lock()  # the page and a job may both ask for a new baseline; the second then reads the stored one
 
 
 class Scope(BaseModel):
@@ -79,6 +83,10 @@ class Library:
 
     @cached_property
     def baseline(self) -> dict[str, list[Event]]:
+        with _REPLAYING:
+            return self._baseline()
+
+    def _baseline(self) -> dict[str, list[Event]]:
         self.rules = ruleset_hash()
         cache = self.small / f"baseline-{self.rules}.json"
         if cache.exists():

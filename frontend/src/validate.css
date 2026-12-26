@@ -1,0 +1,55 @@
+.vp { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); align-content: start; padding-block-start: 12px; }
+.vp-intro { font-size: 1.15rem; color: var(--ink-2); max-width: 62ch; margin-top: -12px; }
+.vp-recorded { padding: 16px 22px; }
+.vp-form { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; padding: 22px; }
+.vp-form label { flex: 1 1 220px; }
+.vp-form select { display: block; margin-top: 6px; min-height: 52px; }
+.act.vp-run { min-height: 52px; padding-inline: 34px; font-size: 1.1rem; flex: 1 1 240px; }
+.vp-blocked { flex-basis: 100%; color: var(--stale); }
+.vf { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.vf-title { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.vf-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 22px 10px; }
+.vf-track li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; padding-inline: 6px; }
+.vf-track li + li::before { content: ""; position: absolute; top: 17px; right: calc(50% + 24px); width: calc(100% - 48px); height: 2px; background: var(--rule); }
+.vf-track li.vf-done::before { background: var(--proven); }
+.vf-dot { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--rule); background: var(--lift); }
+.vf-dot svg { width: 18px; height: 18px; }
+.vf-big .vf-track { padding-block: 32px; }
+.vf-big .vf-track strong { font-size: 1.05rem; }
+.vf-when { font-size: .8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vf-done .vf-dot { border-color: var(--proven); color: var(--proven); }
+.vf-failed .vf-dot { border-color: var(--alert); color: var(--alert); }
+.vf-running .vf-dot { border-color: var(--accent); background: var(--accent); }
+.vf-skipped .vf-dot { border-style: dashed; color: var(--ink-2); }
+@media (prefers-reduced-motion: no-preference) { .vf-running .vf-dot { animation: vf-pulse 2s ease-in-out infinite; } }
+@keyframes vf-pulse { 50% { box-shadow: 0 0 0 9px var(--violet); opacity: .7; } }
+.vf-result { display: grid; gap: 12px; padding: 26px; overflow-wrap: anywhere; }
+.vf-result h2 { font-size: clamp(1.6rem, 3.5vw, 2.4rem); }
+.vf-good h2 { color: var(--proven); }
+.vf-bad h2 { color: var(--alert); }
+.vf-source { font-size: .8125rem; }
+.vf-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px 24px; }
+.vf-fields dt { font-size: .8125rem; color: var(--ink-2); }
+.vf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.vf-why button { min-height: 48px; padding-inline: 26px; font-size: 1.05rem; }
+.vp-results { display: grid; gap: 12px; padding: 22px; }
+.vp-results table { width: 100%; border-collapse: collapse; }
+.vp-results th, .vp-results td { padding: 10px 8px; text-align: start; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.vp-results th { font-size: .8125rem; font-weight: 500; color: var(--ink-2); }
+.vp-seen strong { color: var(--proven); }
+.vp-missed strong { color: var(--alert); }
+.vp-error strong { color: var(--off); }
+.vp-running strong { color: var(--stale); }
+@media (max-width: 760px) {
+  .vf-track { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px; }
+  .vf-big .vf-track { padding-block: 24px; }
+  .vf-track li { grid-template-columns: 36px minmax(0, 1fr); justify-items: start; text-align: start; gap: 0 14px; padding: 0; }
+  .vf-track li + li::before { top: -18px; left: 17px; right: auto; width: 2px; height: 18px; }
+  .vf-dot { grid-row: span 2; }
+  .vp-results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vp-results tbody, .vp-results tr, .vp-results td { display: block; }
+  .vp-results tr { padding-block: 8px; border-bottom: 1px solid var(--rule); }
+  .vp-results td { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; border: 0; padding: 3px 0; }
+  .vp-results td::before { content: attr(data-label); color: var(--ink-2); font-size: .8125rem; }
+  .vp-results td > span.quiet:not(:only-child) { grid-column: 2; }
+}

@@ -16,7 +16,7 @@ const focusIsVisible = (page: Page) => page.evaluate(() => {
 test("the whole app works without a mouse", async ({ page }) => {
   await open(page);
   // Places
-  for (const [key, hash] of [["2", "#/threads"], ["3", "#/tuning"], ["4", "#/lab"], ["1", "#/"]]) {
+  for (const [key, hash] of [["2", "#/validate"], ["3", "#/threads"], ["4", "#/rules"], ["5", "#/lab"], ["1", "#/"]]) {
     await press(page, key);
     await expect.poll(() => new URL(page.url()).hash).toBe(hash);
   }
@@ -33,6 +33,7 @@ test("the whole app works without a mouse", async ({ page }) => {
   await expect(page.getByRole("complementary", { name: "Details" })).toContainText("Web injection on web-01");
   await press(page, "Escape");
   await expect.poll(() => new URL(page.url()).hash).toBe("#/");
+  await expect(page.getByRole("complementary", { name: "Details" })).toBeHidden(); // a person cannot press Tab before it is closed
   // A cell of the status table, by Tab and Enter
   const inMatrix = () => page.evaluate(() => !!document.activeElement?.matches("table.matrix button"));
   for (let i = 0; i < 60; i++) { await press(page, "Tab"); if (await inMatrix()) break; }
@@ -44,6 +45,7 @@ test("the whole app works without a mouse", async ({ page }) => {
   expect(await focusIsVisible(page)).toBe(true);
   await press(page, "Escape");
   await expect.poll(() => new URL(page.url()).hash).toBe("#/");
+  await expect(page.getByRole("complementary", { name: "Details" })).toBeHidden();
   // Over to the cloth
   await page.getByRole("button", { name: "Cloth", exact: true }).press("Enter");
   await expect.poll(() => new URL(page.url()).hash).toBe("#/cloth");
@@ -146,7 +148,6 @@ test("hostile text from the network stays text", async ({ page }) => {
   await open(page, "/threads");
   await expect(page.locator("main")).toContainText("<img src=x onerror=");
   await page.locator(".spool li button").first().click();
-  await page.locator(".pulled details.more").filter({ has: page.locator(".line") }).first().locator("> summary").click();
   await page.locator(".pulled .line button").first().click();
   const raw = page.getByRole("dialog", { name: "Raw records" });
   await raw.locator("summary").first().waitFor();
@@ -158,7 +159,7 @@ test("hostile text from the network stays text", async ({ page }) => {
   expect(await page.locator("main img, main script").count()).toBe(0);
   await press(page, "Control+k");
   await page.keyboard.type("onerror");
-  await expect(page.getByRole("option").first()).toContainText("<img src=x");
+  await expect(page.getByRole("dialog").getByRole("option").first()).toContainText("<img src=x");
   expect(await page.title()).not.toBe("owned");
 });
 

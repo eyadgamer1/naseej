@@ -1,0 +1,25 @@
+.al-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.al-filters label { display: grid; gap: 4px; min-width: 0; font-size: .8125rem; color: var(--ink-2); }
+.al-filters input, .al-filters select { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--solid); color: var(--ink); }
+.al-filters .al-wide { grid-column: 1 / -1; }
+.al-filters .al-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.al-filters .al-check input { width: 18px; min-height: 18px; accent-color: var(--accent); }
+.al-source { font-size: .8125rem; color: var(--ink-2); }
+.al-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 4px; }
+.al-chips > span { padding: 1px 9px; border: 1px solid var(--rule); border-radius: 99px; font-size: .75rem; color: var(--ink); }
+.al-q { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.al-q .more, .al-q .al-rules, .al-q .al-line { width: 100%; }
+.al-rules { display: grid; gap: 8px; }
+.al-rules li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+.al-q ol.al-steps { list-style: decimal; padding-inline-start: 20px; display: grid; gap: 6px; }
+
+/* Timeline: time on the left, then the thread with its beads, then what happened. */
+.thread .al-line { --al-time: 66px; padding-inline-start: 0; }
+.thread .al-line::before { inset-inline-start: calc(var(--al-time) + 11px); }
+.thread .al-line li { display: grid; grid-template-columns: var(--al-time) minmax(0, 1fr); column-gap: 34px; align-items: baseline; }
+.thread .al-line li > * { margin: 0; }
+.thread .al-line li > span { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.thread .al-line li::before { inset-inline-start: calc(var(--al-time) + 7px); }
+.thread .al-line li.is-alert::before { inset-inline-start: calc(var(--al-time) + 4px); }
+.thread .al-line li.is-alert button { font-weight: 600; color: var(--alert); }
+.al-raw button { justify-self: start; }

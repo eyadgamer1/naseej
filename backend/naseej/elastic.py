@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import re
 import ssl
 import time
 from datetime import UTC, datetime, timedelta
@@ -51,14 +52,25 @@ class ElasticSource:
         self.http = httpx.Client(base_url=settings.es_url, auth=(settings.es_user, settings.es_password), timeout=30,
                                  verify=ssl.create_default_context(cafile=settings.es_ca or None), transport=transport)
 
-    def search(self, indices: str, body: dict) -> dict:
-        r = self.http.post(f"/{indices}/_search", params={"ignore_unavailable": "true"}, json=body)
+    def search(self, indices: str, body: dict, timeout: float = 30) -> dict:
+        r = self.http.post(f"/{indices}/_search", params={"ignore_unavailable": "true"}, json=body, timeout=timeout)
         if r.is_error:
             raise RuntimeError(f"Security Onion's Elasticsearch answered {r.status_code}: {r.text[:300]}")
         found = r.json()
         if found.get("timed_out") or found.get("_shards", {}).get("failed"):
             raise RuntimeError("Security Onion's Elasticsearch gave an incomplete answer.")
         return found
+
+    def detection(self, public_id: str) -> dict | None:
+        """What Security Onion keeps about one rule, or None. Rule IDs are digits; anything else is never sent."""
+        if not re.fullmatch("[0-9]+", public_id):
+            return None
+        try:
+            hits = self.search("so-detection", {"size": 1, "query": {"bool": {"filter": [
+                {"term": {"so_detection.publicId": public_id}}]}}}, timeout=5)["hits"]["hits"]
+            return hits[0]["_source"]["so_detection"] if hits else None
+        except (httpx.HTTPError, ValueError, KeyError) as e:
+            raise RuntimeError(f"Security Onion's Elasticsearch could not be read: {e}") from e
 
     # --- traffic ----------------------------------------------------------------------------------------------------
 
@@ -86,7 +98,13 @@ class ElasticSource:
 
         deadline, arrived = marker + self.settings.canary_timeout, None
         while True:
-            self.poll()
+            try:
+                self.poll()
+            except (httpx.HTTPError, RuntimeError, ValueError) as e:  # a short loss of connection is not the answer
+                if time.time() > max(deadline, (arrived or 0) + LATE):
+                    raise RuntimeError(f"Naseej could not read Security Onion, so this run cannot be scored: {e}") from e
+                time.sleep(1)
+                continue
             engines = {e.engine for e in self.db.events(since=marker - tolerance, host=canary.HEARTBEAT_PEER)
                        if canary.is_heartbeat(e)}
             events = [e for e in self.db.events(since=start - tolerance) if ours(e)]

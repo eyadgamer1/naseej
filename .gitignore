@@ -16,3 +16,5 @@ backend/*.egg-info/
 .claude/settings.local.json
 .playwright-mcp/
 frontend/test-results/
+dist.new/
+dist.old/

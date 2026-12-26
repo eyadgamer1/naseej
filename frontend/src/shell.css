@@ -1,0 +1,77 @@
+/* Connection */
+.context .cn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.cn-pill {
+  --tone: var(--ink-2); display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 14px; border-radius: 99px;
+  color: var(--tone); border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); background: color-mix(in srgb, var(--tone) 10%, var(--solid));
+  font-size: .8125rem; font-weight: 550;
+}
+.cn-pill:hover { border-color: var(--tone); }
+.cn-pill.up { --tone: var(--proven); }
+.cn-pill.down { --tone: var(--alert); }
+.cn-pill.recorded { --tone: var(--zeek); }
+.cn-pill.checking svg { animation: sh-turn 1.6s linear infinite; }
+.cn-back { min-height: 34px; padding: 5px 12px; color: var(--ink); }
+.cn-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 var(--gutter) 14px; padding: 12px 16px;
+  border: 1px solid var(--alert); border-radius: 14px; background: color-mix(in srgb, var(--alert) 9%, var(--solid));
+}
+.cn-banner > svg { color: var(--alert); }
+.cn-banner p { flex: 1 1 260px; overflow-wrap: anywhere; }
+.context .cn-box { color: var(--ink); font-size: .9375rem; }
+.context .cn-box span { display: inline-flex; }
+.cn-box ul { display: grid; gap: 12px; margin-block: 12px; }
+.cn-box li { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 4px 10px; padding-top: 12px; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.cn-word { display: flex; align-items: center; gap: 6px; height: fit-content; font-weight: 550; }
+.cn-box dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: .875rem; }
+.cn-box dt { color: var(--ink-2); }
+.cn-box dd { overflow-wrap: anywhere; }
+
+/* Demonstration bar */
+.demo-bar { padding: 14px 21px 18px; margin-bottom: 18px; }
+.demo-bar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.demo-bar ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.demo-bar li button {
+  display: flex; align-items: center; gap: 14px; width: 100%; height: 100%; min-height: 68px; padding: 11px 16px;
+  border: 1px solid var(--rule); border-radius: 14px; background: var(--wash);
+}
+.demo-bar li button:hover:not(:disabled) { border-color: var(--accent); background: var(--lift); }
+.demo-bar li svg { color: var(--accent); }
+.demo-bar li strong, .demo-bar li strong + span { display: block; }
+.demo-bar li strong + span { color: var(--ink-2); font-size: .8125rem; line-height: 1.4; }
+/* The reason must stay readable, so a disabled action is not faded. */
+.demo-bar li button:disabled { opacity: 1; border-style: dashed; background: none; }
+.demo-bar li button:disabled :is(svg, strong) { color: var(--ink-2); }
+
+/* Attack Lab */
+.lab-evidence { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; font-size: .78rem; }
+.lab-why { grid-column: 2 / -1; font-size: .82rem; color: var(--ink-2); }
+
+/* Opacity only: a transform on main would move the fixed panels inside it. */
+main, .cn-banner { animation: sh-in .22s ease-out; }
+@keyframes sh-in { from { opacity: 0; } }
+@keyframes sh-turn { to { transform: rotate(360deg); } }
+
+/* Five places and one more button need more room than four did. */
+.sh-present { white-space: nowrap; }
+@media (max-width: 1500px) {
+  .sh-present span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .sh-present { padding: 0; width: 38px; min-height: 38px; }
+}
+@media (max-width: 990px) {
+  .bar { flex-wrap: wrap; gap: 2px; padding-top: 10px; }
+  .bar nav { order: 3; width: 100%; justify-content: space-between; gap: 5px; border-bottom: 1px solid var(--rule); }
+  .bar nav a { height: 46px; }
+  .top::after { display: none; }
+}
+@media (max-width: 800px) { .demo-bar ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .demo-bar { padding: 12px; border-radius: 17px; margin-bottom: 14px; }
+  .demo-bar li button { gap: 10px; padding: 10px; }
+  .cn-pill, .cn-back { min-height: 40px; }
+}
+@media (max-width: 520px) {
+  .demo-bar ul { grid-template-columns: minmax(0, 1fr); }
+  .bar nav a { font-size: .75rem; }
+  .cn-box li { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .cn-pill.checking svg { animation: none; } }

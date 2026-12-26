@@ -5,6 +5,7 @@ import { useStore } from "../store.tsx";
 import { headline, STATE_WORD } from "../words.ts";
 import { CellDetail, testing, Views } from "./StatusPlace.tsx";
 import { ThreadPanel } from "./ThreadPanel.tsx";
+import "../rules.css";
 
 const LEGEND: [State, string][] = [["proven", "tight weave"], ["stale", "loose weave"], ["untested", "bare threads"], ["blind", "torn"], ["down", "a hole"]];
 
@@ -36,7 +37,7 @@ export function ClothPlace({ data, path, go }: { data: ClothData; path: string[]
   const test = (c: Cell) => start("/canary", { host: c.host, technique: c.technique });
 
   return (
-    <main className="cloth-place">
+    <main id="main" className="cloth-place">
       <div className="say">
         <div>
           <p className="intro">The cloth shows the same checks over time. The newest time is at the top.</p>

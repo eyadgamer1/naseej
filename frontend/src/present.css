@@ -1,0 +1,56 @@
+/* Presentation: readable from the back of a room. 22px base at 1440px. */
+main.present { max-width: none; overflow-x: clip; /* the moving background is wider than a phone */ padding: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; font-size: clamp(1.0625rem, 1.53vw, 1.9rem); line-height: 1.45; }
+.present-slide { position: relative; isolation: isolate; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .9em; width: 100%; max-width: 72em; margin-inline: auto; padding: 1.5em var(--gutter); min-width: 0; }
+.present-slide > * { min-width: 0; }
+.present h1 { font-size: clamp(2rem, 4.6vw, 5.5rem); line-height: 1.08; }
+.present h2 { font-size: 1.3em; }
+.present p { overflow-wrap: anywhere; }
+.present .plain, .present .act { font-size: 1em; min-height: 2.4em; padding: .4em 1em; }
+.present .act { font-size: 1.2em; }
+.present select { width: auto; max-width: 100%; font-size: 1em; }
+.present-row { display: flex; flex-wrap: wrap; align-items: center; gap: .7em; }
+.present-big { font-size: clamp(5rem, 17vw, 17rem); font-weight: 600; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.present-big small { font-size: .45em; color: var(--ink-2); }
+.present-why li { font-size: 1.25em; margin-bottom: .35em; }
+.present-record { max-height: 9.5em; overflow: auto; font-size: .8em; }
+.present mark { background: color-mix(in srgb, var(--accent) 34%, transparent); color: inherit; border-bottom: 2px solid var(--accent); }
+.present-line { display: grid; gap: .5em; }
+.present-line li { display: grid; grid-template-columns: 6em 1fr; gap: 1em; border-left: 4px solid var(--rule); padding-left: .8em; }
+.present-line li[data-state="done"] { border-color: var(--proven); }
+.present-line li[data-state="failed"] { border-color: var(--alert); }
+.present-line li[data-state="running"] { border-color: var(--accent); }
+.present-line b { font-variant-numeric: tabular-nums; }
+.present-scroll { overflow-x: auto; max-width: 100%; }
+.present table { border-collapse: collapse; width: 100%; text-align: left; }
+.present th, .present td { padding: .25em .6em; border-bottom: 1px solid var(--rule); }
+.present-matrix { font-size: .8em; }
+.present-matrix td { text-align: center; }
+.present-state { display: inline-flex; align-items: center; gap: .35em; }
+.present-state[data-state="proven"] { color: var(--proven); }
+.present-state[data-state="stale"] { color: var(--stale); }
+.present-state[data-state="untested"] { color: var(--ink-2); }
+.present-state[data-state="blind"] { color: var(--alert); }
+.present-state[data-state="down"] { color: var(--off); }
+.present-steps button { min-width: 3em; justify-content: center; }
+.present-steps button[aria-pressed="true"], .present-bar [aria-current="step"] { border-color: var(--accent); background: var(--lift); }
+
+.present-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; background: var(--solid); border-top: 1px solid var(--rule); font-size: .875rem; }
+.present-bar .plain { font-size: .875rem; min-height: 40px; padding: 6px 12px; }
+.present-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; flex: 1; }
+.present-dots button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; min-width: 32px; justify-content: center; padding: 4px 10px; border: 1px solid transparent; border-radius: 10px; }
+.present-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); }
+.present-dots [aria-current] i { background: var(--accent); }
+.present-mode { font-weight: 600; border: 2px solid var(--proven); border-radius: 99px; padding: 4px 12px; }
+.present-mode[data-kind="recorded"] { border-color: var(--stale); border-style: dashed; }
+.present-mode[data-kind="off"] { border-color: var(--alert); }
+
+@media (max-width: 1100px) { .present-dots button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 480px) {
+  .present-line li { grid-template-columns: 1fr; gap: 0; }
+  .present-bar { position: static; }
+  .present-dots { order: -1; flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .present-slide { animation: present-in .45s ease both; }
+  @keyframes present-in { from { opacity: 0; translate: 0 18px; } }
+}

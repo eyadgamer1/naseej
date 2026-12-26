@@ -1,4 +1,4 @@
-import { Activity, ArrowUpFromLine, Check, ChevronDown, CircleAlert, Download, FolderSync, Globe, History, KeyRound,
+import { Activity, ArrowUpFromLine, Check, ChevronDown, CircleAlert, Download, FileSearch, FolderSync, Globe, History, KeyRound,
   LockKeyhole, Network, Play, Radar, Radio, RadioTower, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
@@ -6,7 +6,7 @@ import { useStore } from "../store.tsx";
 import { ago, clock, plural, span } from "../words.ts";
 
 type Scenario = { id: string; title: string; kind: string; technique: string | null; description: string; source: string; target: string };
-type Run = { id: string; scenario: string; title: string; kind: string; start: number; ok: boolean; error?: string; data_source: string | null; score: { hits: (string | number)[]; misses: (string | number)[]; detected: boolean | null; false_alerts: number; by_suricata: number; by_zeek: number } };
+type Run = { id: string; scenario: string; title: string; kind: string; start: number; ok: boolean; alerts: string[]; error?: string; data_source: string | null; score: { hits: (string | number)[]; misses: (string | number)[]; detected: boolean | null; false_alerts: number; by_suricata: number; by_zeek: number } };
 type Entry = { n: number; ts: number; kind: string; host: string | null; technique: string | null; data: Record<string, any> };
 type Lab = { scenarios: Scenario[]; runs: Run[]; health: Record<string, number | null>; settings: Record<string, any>; ledger: Entry[] };
 
@@ -21,6 +21,16 @@ const EVENT: Record<string, (e: Entry) => string> = {
   fray_gap: (e) => `Variations tried on ${e.host}, ${e.technique}: ${e.data.held} of ${e.data.total} variations caught`,
 };
 
+/** Zeek keeps quiet for an hour after it reported a pair of machines, so a beacon that is repeated too soon is missed by design. */
+function repeated(runs: Run[], last?: Run): { expected: boolean; text: string } | null {
+  if (last?.scenario !== "beacon" || !last.ok || last.score.detected !== false) return null;
+  const caught = runs.find((r) => r.scenario === "beacon" && r.score.detected && r.start < last.start && last.start - r.start < 86400);
+  if (!caught) return null;
+  const expected = last.start - caught.start < 3600;
+  return { expected, text: `The Zeek rule reports the same pair of machines only once an hour. It caught this beacon at ${clock(caught.start)}, ${span(last.start - caught.start)} before this run. ${
+    expected ? "So this repeat was missed by design." : "That is more than an hour, so the limit does not explain this miss."}` };
+}
+
 const category = { attack: "Attacks", benign: "Normal traffic" };
 const symbols: Record<string, typeof Activity> = {
   T1046: Radar, T1110: KeyRound, T1190: Globe, "T1071.001": Radio, "T1071.004": Network,
@@ -28,7 +38,7 @@ const symbols: Record<string, typeof Activity> = {
 };
 
 export function LabPlace({ replay }: { replay: boolean }) {
-  const { version, start, jobs, data, live } = useStore();
+  const { version, start, jobs, data, live, openWhy } = useStore();
   const [lab, setLab] = useState<Lab | null>(null);
   const [kind, setKind] = useState<keyof typeof category>("attack");
   const [query, setQuery] = useState("");
@@ -45,8 +55,8 @@ export function LabPlace({ replay }: { replay: boolean }) {
     const timer = replay ? undefined : setInterval(read, 20000);
     return () => { current = false; clearInterval(timer); };
   }, [version, replay]);
-  if (error) return <main><p role="alert">{error}</p></main>;
-  if (!lab) return <main><p role="status">Reading the lab…</p></main>;
+  if (error) return <main id="main"><p role="alert">{error}</p></main>;
+  if (!lab) return <main id="main"><p role="status">Reading the lab…</p></main>;
 
   const running = jobs.find((j) => j.state === "running" && j.kind === "sim");
   const busy = !!running || !!sending;
@@ -61,12 +71,12 @@ export function LabPlace({ replay }: { replay: boolean }) {
     setSending(undefined);
   };
 
-  return <main className="lab-place">
+  return <main id="main" className="lab-place">
     <div className="lab-head">
       <div>
         <p className="intro"><LockKeyhole size={15} />Isolated network <code>10.77.0.0/24</code></p>
         <h1>Attack Lab</h1>
-        <p className="quiet">{replay ? "Read-only replay. Results cover the full recording. Runs are available in the live lab."
+        <p className="quiet">{replay ? "Recorded runs, read-only. Results cover the full recording. New runs are possible only in the live lab."
           : "Choose a practice scenario and run it to see what the sensors detect."}</p>
       </div>
     </div>
@@ -87,6 +97,7 @@ export function LabPlace({ replay }: { replay: boolean }) {
         <ul className="scenarios-list">{scenarios.map((s) => {
           const last = lab.runs.find((r) => r.scenario === s.id);
           const active = sending === s.id || running?.title.toLowerCase() === `running ${s.title.toLowerCase()}`;
+          const again = repeated(lab.runs, last);
           const Symbol = symbols[s.technique ?? ""] ?? Activity;
           return <li key={s.id}>
             <Symbol className="scenario-icon" />
@@ -100,11 +111,14 @@ export function LabPlace({ replay }: { replay: boolean }) {
             </details>
             <div className="outcome">
               {active ? <span className="running">Running…</span> : last ? <>
-                <Result r={last} />
+                <Result r={last} expected={again?.expected} />
+                {replay && <span className="demo">Recorded</span>}
                 <time>{replay ? clock(last.start, true) : ago(Date.now() / 1000 - last.start)}</time>
               </> : <span className="quiet">{replay ? "No recording" : "Not run yet"}</span>}
+              {!active && last && last.alerts.length > 0 && <button className="link lab-evidence" aria-label={`Inspect evidence: ${s.title}`} onClick={() => openWhy(last.alerts[0])}><FileSearch size={14} /> Inspect evidence</button>}
             </div>
             {!replay && <button className="plain run" disabled={busy || !live} aria-label={`Run ${s.title.toLowerCase()}`} onClick={() => run(s)}><Play />Run</button>}
+            {!active && again && <p className="lab-why">{again.text}</p>}
           </li>;
         })}</ul>
       </section>
@@ -139,9 +153,10 @@ export function LabPlace({ replay }: { replay: boolean }) {
   </main>;
 }
 
-function Result({ r }: { r: Run }) {
+function Result({ r, expected }: { r: Run; expected?: boolean }) {
   if (!r.ok) return <span className="loss">Run failed</span>;
   if (r.kind === "attack" && r.score.detected == null) return <span className="quiet">No verdict</span>;
+  if (expected) return <span className="quiet">Missed, as expected</span>;
   const good = r.kind === "attack" ? r.score.detected : !r.score.false_alerts;
   return <span className={good ? "good" : "loss"}>{good ? <Check size={15} /> : <CircleAlert size={15} />}
     {r.kind === "attack" ? (good ? "Caught" : "Missed") : plural(r.score.false_alerts, "false alert")}
